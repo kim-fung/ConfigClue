@@ -196,10 +196,19 @@ export function runCases({ base, home, marker, manifest, pkg, run, links, privat
     const invalid = audit(root, [0, 1]);
     check(has(invalid, 'AL3101') && has(invalid, 'AL3201'), 'invalid or duplicate skill not diagnosed');
     check(!paths(invalid).some((p) => p.includes('empty/README.md')), 'discovered a non-skill file');
-    put(root, codex, `[[skills.config]]\npath = ${json(copy)}\nenabled = false\n`);
-    const disabled = audit(root, [0, 1]);
-    check(/disabled/i.test(json(disabled.views ?? disabled.entries)) && !has(disabled, 'AL3201'),
-      'disabled skill did not leave the active namespace');
+    const setting = `[[skills.config]]\npath = ${json(copy)}\nenabled = false\n`;
+    put(root, codex, setting);
+    check(has(audit(root, [0, 1]), 'AL3201'), 'project setting incorrectly disabled a Codex skill');
+    const userConfig = put(home, codex, setting);
+    try {
+      check(has(audit(root, [0, 1], [], { forbidden: [userConfig] }), 'AL3201'),
+        'user setting applied without opt-in');
+      const disabled = audit(root, [0, 1], ['--include-user']);
+      check(/disabled/i.test(json(disabled.views ?? disabled.entries)) && !has(disabled, 'AL3201'),
+        'user-disabled skill did not leave the active namespace');
+    } finally {
+      rmSync(userConfig);
+    }
   });
 
   test('AC05 independent positive and repaired rule controls', (root) => {
