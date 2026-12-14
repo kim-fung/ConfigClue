@@ -158,16 +158,17 @@ export function runCases({ base, home, marker, manifest, pkg, run, links, privat
     put(root, 'sub/AGENTS.override.md', 'Nested preferred\n');
     put(root, 'sub/example.txt', 'Synthetic target\n');
     const at = (...args) => paths(audit(root, 0, ['--agent', 'codex', ...args]));
+    const inChild = (p) => /(?:^|\/)(?:sub|<level:1>)\//.test(p);
     const top = at();
-    check(top.some((p) => p.endsWith('AGENTS.md')) && !top.some((p) => p.includes('sub/')),
+    check(top.some((p) => p.endsWith('AGENTS.md')) && !top.some(inChild),
       'nested source appeared at root');
     check(json(top) === json(at('--target', 'sub/example.txt')), 'target changed cwd selection');
     const nested = at('--cwd', 'sub');
-    check(nested.some((p) => p.endsWith('sub/AGENTS.override.md')) &&
-      !nested.some((p) => p.endsWith('sub/AGENTS.md')), 'nested override did not take precedence');
+    check(nested.some((p) => inChild(p) && p.endsWith('AGENTS.override.md')) &&
+      !nested.some((p) => inChild(p) && p.endsWith('AGENTS.md')), 'nested override did not take precedence');
     put(root, 'sub/AGENTS.override.md', '');
     const blank = audit(root, 0, ['--agent', 'codex', '--cwd', 'sub']);
-    check(!paths(blank).some((p) => p.endsWith('sub/AGENTS.md')) ||
+    check(!paths(blank).some((p) => inChild(p) && p.endsWith('AGENTS.md')) ||
       /conditional|unknown/i.test(json(blank.views ?? blank.entries)), 'blank override led to certain fallback');
   });
 
@@ -189,13 +190,13 @@ export function runCases({ base, home, marker, manifest, pkg, run, links, privat
     put(root, '.agents/skills/sample/SKILL.md', skill('sample'));
     const valid = audit(root);
     check(!has(valid, 'AL3201') && !has(valid, 'AL3101'), 'cross-provider name collision');
-    put(root, '.agents/skills/copy/SKILL.md', skill('sample'));
+    const copy = put(root, '.agents/skills/copy/SKILL.md', skill('sample'));
     put(root, '.agents/skills/bad/SKILL.md', '---\nname: bad\n---\nNo description.\n');
     put(root, '.agents/skills/empty/README.md', 'Not a skill\n');
     const invalid = audit(root, [0, 1]);
     check(has(invalid, 'AL3101') && has(invalid, 'AL3201'), 'invalid or duplicate skill not diagnosed');
     check(!paths(invalid).some((p) => p.includes('empty/README.md')), 'discovered a non-skill file');
-    put(root, codex, '[[skills.config]]\npath = ".agents/skills/copy"\nenabled = false\n');
+    put(root, codex, `[[skills.config]]\npath = ${json(copy)}\nenabled = false\n`);
     const disabled = audit(root, [0, 1]);
     check(/disabled/i.test(json(disabled.views ?? disabled.entries)) && !has(disabled, 'AL3201'),
       'disabled skill did not leave the active namespace');
@@ -348,9 +349,10 @@ export function runCases({ base, home, marker, manifest, pkg, run, links, privat
     partial(audit(root, 0, ['--fail-on', 'none']));
     cli(root, ['audit', '--strict-coverage', '--fail-on', 'none'], 2);
     put(root, project, model('sonnet'));
-    put(root, local, model('opus'));
+    put(root, 'CLAUDE.md', '@missing.md\n');
     const warning = audit(root, 0, ['--fail-on', 'error']);
-    check(warning.findings.some((f) => f.severity === 'warning'), 'no warning fixture');
+    check(warning.findings.some((f) => ruleId(f) === 'AL1101' && f.severity === 'warning'),
+      'missing import did not produce a warning');
     audit(root, 1, ['--fail-on', 'warning']);
     for (const args of [['unknown'], ['audit', '--format', 'invalid'], ['audit', '--fail-on', 'bad'],
       ['audit', '--agent', 'bad'], ['explain'], ['compare', '--agents', 'bad']]) {
@@ -362,7 +364,7 @@ export function runCases({ base, home, marker, manifest, pkg, run, links, privat
     check(manifest.name === 'agentlens' && /^0\.1\.0-alpha\.\d+$/.test(manifest.version) &&
       manifest.bin?.agentlens?.replace(/^\.\//, '') === 'dist/cli.js', 'unexpected alpha package identity or bin');
     const top = readdirSync(pkg);
-    const allowed = new Set(['README.md', 'LICENSE', 'LICENSE.md', 'NOTICE', 'package.json',
+    const allowed = new Set(['README.md', 'SECURITY.md', 'LICENSE', 'LICENSE.md', 'NOTICE', 'package.json',
       'dist', 'docs', 'schemas', 'demo', 'node_modules']);
     check(top.every((file) => allowed.has(file)), 'unexpected top-level package content');
     check(top.includes('README.md') && top.includes('demo') &&

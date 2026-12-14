@@ -14,6 +14,10 @@ node .\tests\acceptance\stage.mjs --self-check
 node .\tests\acceptance\stage.mjs $url $sha
 ```
 
+If loopback is unavailable, use a separately supplied local `.tgz` and digest:
+`node .\tests\acceptance\stage.mjs --file $archive $sha`. This checks the
+artifact only and **does not** verify staging access. There is no automatic fallback.
+
 Add `--links` only on a host permitted to create directory links. The runner
 rejects redirects and digest mismatches, installs offline with scripts disabled
 in a fresh temporary consumer, runs the installed entry point under Node's

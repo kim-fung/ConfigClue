@@ -10,8 +10,11 @@ import { runCases } from './cases.mjs';
 const guard = fileURLToPath(new URL('./guard.cjs', import.meta.url));
 const windows = process.platform === 'win32';
 const nodeDir = dirname(process.execPath);
-const [source, checksum, ...flags] = process.argv.slice(2);
-const selfCheck = source === '--self-check';
+const args = process.argv.slice(2);
+const offline = args[0] === '--file';
+const [source, checksum, ...flags] = offline ? args.slice(1) : args;
+const selfCheck = !offline && source === '--self-check';
+const maxBytes = 64 * 1024 * 1024;
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // Do not echo assertion operands or CLI output, even on a failed privacy check.
@@ -28,8 +31,14 @@ function verified(bytes, expected) {
   return bytes;
 }
 
+function localArchive(path, expected) {
+  check(!/^[\\/]{2}/.test(path) && /\.tgz$/i.test(path), 'expected a local .tgz file');
+  const info = lstatSync(path);
+  check(info.isFile() && info.size <= maxBytes, 'expected a regular local archive up to 64 MiB');
+  return verified(readFileSync(path), expected);
+}
+
 async function download(url, expected) {
-  check(/^[a-f0-9]{64}$/i.test(expected), 'expected a SHA-256 digest from the staging owner');
   const parsed = new URL(url);
   check(['http:', 'https:'].includes(parsed.protocol) &&
     ['127.0.0.1', '[::1]', 'localhost'].includes(parsed.hostname) &&
@@ -40,7 +49,7 @@ async function download(url, expected) {
   let size = 0;
   for await (const chunk of response.body) {
     size += chunk.length;
-    check(size <= 64 * 1024 * 1024, 'staging archive exceeds 64 MiB');
+    check(size <= maxBytes, 'staging archive exceeds 64 MiB');
     chunks.push(chunk);
   }
   return verified(Buffer.concat(chunks), expected);
@@ -150,7 +159,8 @@ function preflight(ctx) {
 console.log(process.env.HOME === process.env.USERPROFILE && process.cwd() === process.env.HOME);
 `);
   ctx.npm(['pack', '--silent'], fixture);
-  const fixtureBytes = readFileSync(join(fixture, 'qa-sentinel-0.0.0.tgz'));
+  const file = join(fixture, 'qa-sentinel-0.0.0.tgz');
+  const digest = sha256(readFileSync(file));
   function mustReject(probe, message) {
     try {
       probe();
@@ -160,9 +170,9 @@ console.log(process.env.HOME === process.env.USERPROFILE && process.cwd() === pr
     }
     throw new Failure(`negative control failed: ${message}`);
   }
-  mustReject(() => verified(fixtureBytes, '0'.repeat(64)), 'SHA-256 mismatch');
+  mustReject(() => localArchive(file, '0'.repeat(64)), 'SHA-256 mismatch');
   mustReject(() => ctx.privateOutput(JSON.stringify({ value: ctx.marker })), 'AC07');
-  writeFileSync(ctx.archive, verified(fixtureBytes, sha256(fixtureBytes)));
+  writeFileSync(ctx.archive, localArchive(file, digest));
   const cli = ctx.installCli();
   const probe = cli.run(ctx.home, []);
   check(probe.status === 0 && probe.stdout.trim() === 'true', 'synthetic home check failed');
@@ -180,15 +190,17 @@ console.log(process.env.HOME === process.env.USERPROFILE && process.cwd() === pr
 }
 
 async function main() {
-  check((selfCheck && !checksum) || (source && checksum && flags.every((f) => f === '--links')),
-    'usage: node tests/acceptance/stage.mjs --self-check | <loopback-tarball-url> <sha256> [--links]');
+  check(selfCheck ? args.length === 1 : source && checksum && flags.every((f) => f === '--links'),
+    'usage: node tests/acceptance/stage.mjs --self-check | (<loopback-url> | --file <file.tgz>) <sha256> [--links]');
+  if (!selfCheck) check(/^[a-f0-9]{64}$/i.test(checksum), 'expected a SHA-256 digest from the staging owner');
   const base = mkdtempSync(join(tmpdir(), 'al-qa-'));
   try {
     const ctx = sandbox(base);
     if (selfCheck) return preflight(ctx);
-    const bytes = await download(source, checksum);
+    const bytes = offline ? localArchive(source, checksum) : await download(source, checksum);
     writeFileSync(ctx.archive, bytes, { flag: 'wx' });
-    console.log(`AC12/17 HTTP 200, ${bytes.length} bytes, SHA-256 ${sha256(bytes)}`);
+    if (offline) console.log('RISK AC12/17 local artifact only; HTTP staging access not verified');
+    console.log(`${offline ? 'Local archive' : 'AC12/17 HTTP 200'}, ${bytes.length} bytes, SHA-256 ${sha256(bytes)}`);
     const cli = ctx.installCli();
     console.log(`AC11 installed on ${process.platform}/${process.arch}, Node ${process.version}`);
     try {
