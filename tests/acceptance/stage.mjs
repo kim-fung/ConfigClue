@@ -1,0 +1,208 @@
+import { spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
+  rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runCases } from './cases.mjs';
+
+const guard = fileURLToPath(new URL('./guard.cjs', import.meta.url));
+const windows = process.platform === 'win32';
+const nodeDir = dirname(process.execPath);
+const [source, checksum, ...flags] = process.argv.slice(2);
+const selfCheck = source === '--self-check';
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+// Do not echo assertion operands or CLI output, even on a failed privacy check.
+class Failure extends Error {}
+function check(ok, reason) {
+  if (!ok) throw new Failure(reason);
+}
+function reason(err) {
+  return err instanceof Failure ? err.message : `${err.name} (${err.code ?? 'unexpected result'})`;
+}
+
+function verified(bytes, expected) {
+  check(sha256(bytes) === expected.toLowerCase(), 'SHA-256 mismatch; not installing');
+  return bytes;
+}
+
+async function download(url, expected) {
+  check(/^[a-f0-9]{64}$/i.test(expected), 'expected a SHA-256 digest from the staging owner');
+  const parsed = new URL(url);
+  check(['http:', 'https:'].includes(parsed.protocol) &&
+    ['127.0.0.1', '[::1]', 'localhost'].includes(parsed.hostname) &&
+    !parsed.username && !parsed.password, 'only loopback staging links are allowed');
+  const response = await fetch(parsed, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+  check(response.status === 200, `download returned HTTP ${response.status}`);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    check(size <= 64 * 1024 * 1024, 'staging archive exceeds 64 MiB');
+    chunks.push(chunk);
+  }
+  return verified(Buffer.concat(chunks), expected);
+}
+
+function sandbox(base) {
+  const home = join(base, 'home');
+  const install = join(base, 'install');
+  const temp = join(base, 'temp');
+  const archive = join(base, 'stage.tgz');
+  const marker = `QA_PRIVATE_${randomUUID().replaceAll('-', '')}`;
+  for (const dir of [home, install, temp]) mkdirSync(dir);
+  const env = {
+    PATH: nodeDir, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config'),
+    TMP: temp, TEMP: temp, TMPDIR: temp, LANG: 'C.UTF-8', TZ: 'UTC',
+    APPDATA: join(home, 'Roaming'), LOCALAPPDATA: join(home, 'Local'),
+    ...(windows && { SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec }),
+  };
+  const npmCli = [join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    join(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    ...(!windows ? [join(nodeDir, 'npm')] : [])].find((path) => existsSync(path));
+  check(npmCli, 'npm CLI not found beside Node');
+  const npmEnv = {
+    ...env, npm_config_cache: join(temp, 'npm-cache'), npm_config_userconfig: join(home, '.npmrc'),
+    npm_config_globalconfig: join(home, 'global.npmrc'), npm_config_offline: 'true',
+    npm_config_ignore_scripts: 'true', npm_config_update_notifier: 'false',
+    npm_config_audit: 'false', npm_config_fund: 'false',
+  };
+  function npm(args, cwd = install) {
+    const result = spawnSync(process.execPath, [realpathSync(npmCli), ...args], {
+      cwd, env: npmEnv, timeout: 60_000, windowsHide: true, encoding: 'utf8',
+    });
+    const code = result.error?.code ?? result.stderr?.match(/npm (?:error|ERR!) code (\w+)/i)?.[1];
+    check(result.status === 0, `offline npm ${args[0]} failed (${code ?? result.status})`);
+    return result.stdout;
+  }
+
+  function privateOutput(data) {
+    const text = data.toString().replaceAll('\\\\', '\\').replaceAll('/', '\\').toLowerCase();
+    for (const value of [marker, base, process.env.USERPROFILE, process.env.HOME]) {
+      if (value && value.length > 3) {
+        check(!text.includes(value.replaceAll('/', '\\').toLowerCase()), 'AC07 private marker or path in output');
+      }
+    }
+  }
+
+  function guarded(root, args, { forbidden = [], columns = 80 } = {}) {
+    const result = spawnSync(process.execPath, [
+      '--permission', `--allow-fs-read=${base}`, `--allow-fs-write=${base}`,
+      `--allow-fs-read=${guard}`, '--require', guard, ...args,
+    ], {
+      env: { ...env, COLUMNS: String(columns), AGENTLENS_QA_VALUE: marker,
+        AGENTLENS_QA_GUARD: JSON.stringify({ root, forbidden }) },
+      cwd: root, encoding: 'utf8', timeout: 30_000, maxBuffer: 16 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true,
+    });
+    check(!result.error, `CLI could not finish (${result.error?.code})`);
+    const events = result.output[3].trim().split('\n');
+    check(events[0] === 'ready' && /^reads:\d+$/.test(events.at(-1)), 'guard did not complete');
+    return { ...result, violations: events.slice(1, -1), reads: Number(events.at(-1).slice(6)) };
+  }
+
+  const modules = join(install, 'node_modules');
+  const shim = join(modules, '.bin', windows ? 'agentlens.cmd' : 'agentlens');
+  function installCli() {
+    writeFileSync(join(install, 'package.json'), '{"name":"qa-consumer","private":true}');
+    npm(['install', '--no-package-lock', archive]);
+    const deps = JSON.parse(readFileSync(join(install, 'package.json'))).dependencies;
+    check(Object.keys(deps).length === 1, 'expected one installed CLI');
+    const name = Object.keys(deps)[0];
+    check(/^(?:@[\w.-]+\/)?[\w.-]+$/.test(name), 'unexpected package name');
+    const pkg = join(modules, name);
+    const manifest = JSON.parse(readFileSync(join(pkg, 'package.json')));
+    const bin = typeof manifest.bin === 'string' ? manifest.bin : manifest.bin?.agentlens;
+    check(bin && existsSync(shim), 'installed agentlens bin or shim missing');
+    const entry = realpathSync(resolve(pkg, bin));
+    const rel = relative(realpathSync(pkg), entry);
+    check(!isAbsolute(rel) && !rel.startsWith(`..${sep}`) && lstatSync(entry).isFile(),
+      'installed CLI entry is not a regular package file');
+    function run(root, args, options) {
+      const result = guarded(root, [entry, ...args], options);
+      privateOutput(result.stdout);
+      privateOutput(result.stderr);
+      check(!result.violations.length, `guard observed ${result.violations[0]}`);
+      check(!/[\x1b\r\b]/.test((result.stdout + result.stderr).replaceAll('\r\n', '\n')),
+        'ANSI or terminal controls on redirected streams');
+      check([0, 1, 2].includes(result.status), `unexpected exit ${result.status}`);
+      return result;
+    }
+    function uninstall() {
+      npm(['uninstall', '--no-package-lock', name]);
+      check(!existsSync(pkg) && !existsSync(shim), 'package or shim survived uninstall');
+    }
+    return { run, uninstall, manifest, pkg };
+  }
+  return { base, home, archive, marker, npm, guarded, privateOutput, installCli };
+}
+
+function preflight(ctx) {
+  // This tiny disposable package only tests the harness, never a product build.
+  const fixture = join(ctx.base, 'fixture');
+  mkdirSync(fixture);
+  writeFileSync(join(fixture, 'package.json'), JSON.stringify({
+    name: 'qa-sentinel', version: '0.0.0', bin: { agentlens: 'sentinel.cjs' },
+  }));
+  writeFileSync(join(fixture, 'sentinel.cjs'), `#!/usr/bin/env node
+console.log(process.env.HOME === process.env.USERPROFILE && process.cwd() === process.env.HOME);
+`);
+  ctx.npm(['pack', '--silent'], fixture);
+  const fixtureBytes = readFileSync(join(fixture, 'qa-sentinel-0.0.0.tgz'));
+  function mustReject(probe, message) {
+    try {
+      probe();
+    } catch (err) {
+      if (err instanceof Failure && err.message.includes(message)) return;
+      throw err;
+    }
+    throw new Failure(`negative control failed: ${message}`);
+  }
+  mustReject(() => verified(fixtureBytes, '0'.repeat(64)), 'SHA-256 mismatch');
+  mustReject(() => ctx.privateOutput(JSON.stringify({ value: ctx.marker })), 'AC07');
+  writeFileSync(ctx.archive, verified(fixtureBytes, sha256(fixtureBytes)));
+  const cli = ctx.installCli();
+  const probe = cli.run(ctx.home, []);
+  check(probe.status === 0 && probe.stdout.trim() === 'true', 'synthetic home check failed');
+  const guarded = ctx.guarded(fixture, ['--input-type=module', '-e', `
+    import { spawn } from 'node:child_process';
+    import { readFile } from 'node:fs/promises';
+    for (const probe of [() => spawn(''), () => fetch('invalid:'), () => readFile('package.json')]) {
+      try { await probe(); } catch (e) { if (!e.message.startsWith('QA blocked')) throw e; }
+    }
+  `], { forbidden: [join(fixture, 'package.json')] });
+  check(guarded.status === 0 && guarded.violations.join() === 'subprocess,network,forbidden-read',
+    'guard self-check failed');
+  cli.uninstall();
+  console.log('Harness self-check only: checksum, privacy, isolated install, guards and uninstall OK. No product tested.');
+}
+
+async function main() {
+  check((selfCheck && !checksum) || (source && checksum && flags.every((f) => f === '--links')),
+    'usage: node tests/acceptance/stage.mjs --self-check | <loopback-tarball-url> <sha256> [--links]');
+  const base = mkdtempSync(join(tmpdir(), 'al-qa-'));
+  try {
+    const ctx = sandbox(base);
+    if (selfCheck) return preflight(ctx);
+    const bytes = await download(source, checksum);
+    writeFileSync(ctx.archive, bytes, { flag: 'wx' });
+    console.log(`AC12/17 HTTP 200, ${bytes.length} bytes, SHA-256 ${sha256(bytes)}`);
+    const cli = ctx.installCli();
+    console.log(`AC11 installed on ${process.platform}/${process.arch}, Node ${process.version}`);
+    try {
+      runCases({ ...ctx, ...cli, check, reason, links: flags.includes('--links') });
+    } finally {
+      cli.uninstall();
+      console.log('AC17 offline uninstall removed installed package and command shim');
+    }
+  } finally {
+    rmSync(base, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+main().catch((err) => {
+  console.error(`STOP ${reason(err)}`);
+  process.exitCode = 1;
+});
