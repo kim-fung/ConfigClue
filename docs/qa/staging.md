@@ -36,8 +36,8 @@ missing evidence row still blocks sign-off even when the process exits 0.
 | AC05 | Unknown | Skill scopes and rule controls |
 | AC06 | Unknown | Offline demo and audit; guards observe standard Node APIs, not OS-wide activity |
 | AC07 | Unknown | Canary in streams, errors, paths, files and fingerprints |
-| AC08 | Unknown | Home opt-in, traversal and limits; sandbox denied junction creation (EPERM) |
-| AC09 | Unknown | Read-only, explicit write, refusal, recovery; linked parent needs permitted host |
+| AC08 | Unknown | Windows junction preflight succeeded; QA guard blocked alias and target probes. Product traversal, home and limit checks pending. |
+| AC09 | Unknown | Read-only, explicit write, refusal, recovery and linked output parent pending |
 | AC10 | Unknown | Schema, deterministic output, thresholds and strict exits |
 | AC11 | Unknown | Clean install, five commands; separate platform/Node matrix required |
 | AC12 | Unknown | Staging link and artifact digest; public HTML/share deferred |
