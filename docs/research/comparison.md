@@ -39,6 +39,27 @@ tool.
   bodies or packages were incorporated. No code-reuse license clearance is
   implied.
 
+## What changed on replay
+
+The first exploratory run caught two incorrect Codex decisions and an MCP
+inventory limitation. That earlier working build was not pinned. The table
+below separates those observations from the **2026-12-14 guarded rerun** of
+all 20 reports on the integrated local build identified above. The three
+cases below used unchanged inputs. The earlier run used the same synthetic
+homes and API guard; the recorded replay also restricted Node filesystem
+permissions. The main matrix describes **only the rerun**.
+
+| Case | Earlier working build | Guarded rerun |
+| --- | --- | --- |
+| F06 | Both copies disabled; the project selector overrode the user's path exception. | `user/disabled` and `project/candidate`. The final user path rule restores only the repo copy; the project selector no longer cancels it. A candidate is not necessarily invoked. |
+| F09 | Project model displaced the user model; project instructions and an MCP candidate remained despite explicit distrust. | `projectTrust: untrusted`. Only the user model and 14 bytes of global Codex instructions remain on the Codex side; no project MCP entry. This tests an exact synthetic root key, not aliases or all CWD lookups. |
+| F11 | Both declarations were merely candidates. | Both `entries` now say `disabled`, runtime unknown. The `comparison` MCP row still says `not observed`, count 0 on both sides: disabled entries are filtered out. That summary **cannot distinguish disabled from absent**. |
+
+F11's per-entry reasons report a disable declaration, not which higher policy
+or approval might apply. They do not distinguish Claude's project rejection
+from Codex's server toggle by status alone. Inspect the provider and source
+alongside the [field rules](providers.md); no server was contacted.
+
 ## Pinned evidence
 
 Links point to the reviewed repository revisions, not moving default

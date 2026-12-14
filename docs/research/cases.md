@@ -10,7 +10,8 @@ score or proof of what a model would do.
 build already in `dist` and Node 24, run `node docs/research/replay.mjs`.
 The [replay script](replay.mjs) creates disposable trees, prints a digest of
 the CLI modules, runs the 20 JSON inspections below, and removes each tree.
-Read `scope/status:bytes` per contribution; F01 also prints the source map.
+Read `scope/status:bytes` per contribution; F01 also prints the source map,
+and F11 prints the MCP summary alongside the underlying declarations.
 Its guard checks for blocked operations and sentinel leaks; it does **not**
 grade the semantic answers. Compare its output to the table manually.
 

@@ -84,6 +84,10 @@ function replay(id, { cwd, target, files }) {
         sources: Object.fromEntries(report.sources.map(s => [s.id, s.path])),
         evidence: report.comparison ?? report.entries
       }));
+      if (id === "F11") console.log(JSON.stringify({
+        summary: report.comparison.find(row => row.key === "mcp"),
+        declarations: report.entries.filter(entry => entry.key === "mcp")
+      }));
     }
   } finally {
     rmSync(base, { recursive: true });
