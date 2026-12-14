@@ -46,7 +46,8 @@ function execute(cwd, exe, args, vars, expected = 0) {
   });
   const ms = performance.now() - start;
   if (result.error) throw result.error;
-  assert.equal(result.status, expected, `${basename(exe)} ${args[0]} exited ${result.status ?? result.signal}`);
+  assert.equal(result.status, expected,
+    `${basename(exe)} ${args.slice(0, 4).map(arg => basename(arg)).join(' ')} exited ${result.status ?? result.signal}`);
   return { stdout: result.stdout, stderr: result.stderr, ms };
 }
 
@@ -90,17 +91,16 @@ function pack() {
   assert.equal(info.filename, `agentlens-${pkg.version}.tgz`);
   assert.deepEqual(info.bundled.sort(), dependencies);
   const required = new Set([
-    'package.json', 'README.md', 'SECURITY.md', 'dist/cli.js',
+    'package.json', 'README.md', 'SECURITY.md', 'dist/cli.js', 'schemas/policy-v1.json', 'schemas/report-v1.json',
     'demo/.claude/settings.json', 'demo/.claude/settings.local.json', 'demo/.codex/config.toml',
     'demo/.claude/skills/outline/SKILL.md', 'demo/.agents/skills/check/SKILL.md',
     'demo/.mcp.json', 'demo/AGENTS.md', 'demo/CLAUDE.md', 'demo/guide.md',
   ]);
   const paths = info.files.map(file => file.path);
-  assert(paths.some(path => /^schemas\/[\w.-]+\.json$/.test(path)), 'No packaged JSON schema');
   for (const path of required) assert(paths.includes(path), `Package missing ${path}`);
   for (const path of paths) {
     const js = /^dist\/([\w-]+)\.js$/.exec(path);
-    assert(required.has(path) || /^schemas\/[\w.-]+\.json$/.test(path) ||
+    assert(required.has(path) ||
       (js && existsSync(join(root, 'src', js[1] + '.ts'))) ||
       dependencies.some(name => path.startsWith(`node_modules/${name}/`)), `Unexpected package entry: ${path}`);
   }
@@ -111,6 +111,7 @@ function exercise() {
   const startRevision = mode === '--stage' ? revision() : undefined;
   const archive = pack();
   const hash = sha256(readFileSync(archive));
+  const npmVersion = npm(work, 'version-cache', '--version').trim();
   const install = cache => {
     assert.equal(sha256(readFileSync(archive)), hash, 'Pinned package digest mismatch');
     mkdirSync(slot);
@@ -182,11 +183,11 @@ function exercise() {
   const evidence = {
     name: pkg.name, version: pkg.version, sha256: hash, builtAt: new Date().toISOString(),
     revision: startRevision && startRevision !== revision() ? null : startRevision,
-    platform: process.platform, osRelease: release(), architecture: process.arch, node: process.version,
+    platform: process.platform, osRelease: release(), architecture: process.arch, node: process.version, npmVersion,
     cpu: cpus()[0].model, logicalCpus: cpus().length, memoryGiB: Math.round(totalmem() / 1024 ** 3),
     commands: commands.map(args => args.join(' ')), formats: ['text', 'json'],
     malformed: { id: 'AL1001', exit: 1, strictExit: 2 }, inputsUnchanged: true,
-    rollback: 'Uninstalled, verified package and shims removed, deleted isolated slot, rechecked digest, installed offline in a new slot and reproduced explain JSON.',
+    rollback: 'Uninstalled, verified package and shims removed, deleted isolated slot, rechecked digest, installed offline in a new slot and reproduced audit and explain JSON.',
     load,
   };
   if (mode === '--stage') {
