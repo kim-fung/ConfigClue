@@ -1,0 +1,158 @@
+{
+  "F01": {
+    "cwd": ".",
+    "files": {
+      "repo/.claude/settings.json": "{\n  \"model\": \"sonnet\"\n}\n",
+      "repo/.claude/settings.local.json": "{\n  \"model\": \"opus\"\n}\n",
+      "repo/.codex/config.toml": "model = \"gpt-5.4\"\n",
+      "repo/CLAUDE.md": "Use short headings. See @guide.md\n",
+      "repo/guide.md": "Start with the outcome.\n",
+      "repo/AGENTS.md": "Use numbered headings.\n",
+      "repo/.claude/skills/outline/SKILL.md": "---\nname: outline\ndescription: Outline a document.\ndisable-model-invocation: true\n---\nList the headings.\n",
+      "repo/.agents/skills/outline/SKILL.md": "---\nname: outline\ndescription: Outline a document.\n---\nList the headings.\n"
+    }
+  },
+  "F02": {
+    "cwd": "app",
+    "files": {
+      "repo/.claude/settings.json": "{\"model\":\"haiku\"}\n",
+      "repo/.codex/config.toml": "model = \"gpt-5.4\"\n",
+      "repo/app/.codex/config.toml": "model = \"gpt-5.4-mini\"\n",
+      "repo/CLAUDE.md": "Root notes.\n",
+      "repo/app/CLAUDE.md": "App notes.\n",
+      "repo/app/CLAUDE.local.md": "Local notes.\n",
+      "repo/AGENTS.md": "Root notes.\n",
+      "repo/app/AGENTS.md": "Regular notes.\n",
+      "repo/app/AGENTS.override.md": "Override notes.\n",
+      "repo/app/sub/CLAUDE.md": "Nested notes.\n",
+      "repo/app/sub/AGENTS.md": "Nested notes.\n",
+      "repo/app/sub/item.txt": "Example.\n"
+    },
+    "target": "sub/item.txt"
+  },
+  "F03": {
+    "cwd": ".",
+    "files": {
+      "repo/CLAUDE.md": "Read @notes/one.md and `@literal.md`.\n```\n@fenced.md\n```\n",
+      "repo/notes/one.md": "@two.md\n",
+      "repo/notes/two.md": "@three.md\n",
+      "repo/notes/three.md": "@four.md\n",
+      "repo/notes/four.md": "@five.md\n",
+      "repo/notes/five.md": "Beyond the limit.\n"
+    }
+  },
+  "F04": {
+    "cwd": ".",
+    "files": {
+      "repo/AGENTS.md": "Shared notes.\n",
+      "repo/AGENTS.override.md": "Codex notes.\n"
+    }
+  },
+  "F05": {
+    "cwd": ".",
+    "files": {
+      "repo/.claude/skills/outline/SKILL.md": "---\nname: outline\ndescription: Outline a page.\n---\nList every section.\n",
+      "home/.claude/skills/outline/SKILL.md": "---\nname: outline\ndescription: Outline a page.\nuser-invocable: false\n---\nList three sections.\n",
+      "repo/.agents/skills/outline/SKILL.md": "---\nname: outline\ndescription: Outline a page.\n---\nList every section.\n",
+      "home/.agents/skills/outline/SKILL.md": "---\nname: outline\ndescription: Outline a page.\n---\nList three sections.\n"
+    }
+  },
+  "F06": {
+    "cwd": ".",
+    "files": {
+      "repo/.agents/skills/outline/SKILL.md": "---\nname: outline\ndescription: Outline a page.\n---\nList every section.\n",
+      "home/.agents/skills/outline/SKILL.md": "---\nname: outline\ndescription: Outline a page.\n---\nList two sections.\n",
+      "home/.codex/config.toml": "[[skills.config]]\nname = \"outline\"\nenabled = false\n[[skills.config]]\npath = \"@REPO@/.agents/skills/outline/SKILL.md\"\nenabled = true\n",
+      "repo/.codex/config.toml": "[[skills.config]]\nname = \"outline\"\nenabled = false\n"
+    }
+  },
+  "F07": {
+    "cwd": "app/sub",
+    "files": {
+      "repo/.codex/config.toml": "project_doc_max_bytes = 5\n",
+      "home/.codex/AGENTS.md": "Global notes.",
+      "repo/AGENTS.md": "abcd",
+      "repo/app/AGENTS.md": "123",
+      "repo/app/sub/AGENTS.md": "z"
+    }
+  },
+  "F08": {
+    "cwd": ".",
+    "files": {
+      "home/.codex/AGENTS.override.md": "",
+      "home/.codex/AGENTS.md": "Global notes.\n",
+      "repo/AGENTS.override.md": " \n",
+      "repo/AGENTS.md": "Project notes.\n"
+    }
+  },
+  "F09": {
+    "cwd": ".",
+    "files": {
+      "home/.codex/config.toml": "model = \"gpt-5.4\"\n[projects.\"@NATIVE_REPO@\"]\ntrust_level = \"untrusted\"\n",
+      "home/.codex/AGENTS.md": "Global notes.\n",
+      "repo/AGENTS.md": "Project notes.\n",
+      "repo/.codex/config.toml": "model = \"gpt-5.4-mini\"\n[mcp_servers.sample]\ncommand = \"fixture-never-run\"\n"
+    }
+  },
+  "F10": {
+    "cwd": ".",
+    "files": {
+      "repo/.claude/settings.json": "{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"fixture-never-run-a\"}]}]}}\n",
+      "repo/.claude/settings.local.json": "{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"fixture-never-run-b\"}]}]}}\n",
+      "repo/.codex/hooks.json": "{\"hooks\":{\"Stop\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"fixture-never-run-a\"}]}]}}\n",
+      "repo/.codex/config.toml": "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = \"command\"\ncommand = \"fixture-never-run-a\"\n"
+    }
+  },
+  "F11": {
+    "cwd": ".",
+    "files": {
+      "repo/.mcp.json": "{\"mcpServers\":{\"sample\":{\"command\":\"fixture-never-run\",\"args\":[\"fixture-opaque-arg\"]}}}\n",
+      "repo/.claude/settings.json": "{\"disabledMcpjsonServers\":[\"sample\"]}\n",
+      "repo/.codex/config.toml": "[mcp_servers.sample]\ncommand = \"fixture-never-run\"\nenabled = false\n"
+    }
+  },
+  "F12": {
+    "cwd": ".",
+    "files": {
+      "home/.claude/settings.json": "{\"permissions\":{\"deny\":[\"Edit\"]},\"model\":\"sonnet\"}\n",
+      "repo/.claude/settings.json": "{\"permissions\":{\"allow\":[\"Edit\"]},\"model\":\"opus\"}\n"
+    }
+  },
+  "F13": {
+    "cwd": ".",
+    "files": {
+      "repo/.claude/settings.json": "{\"model\":\"sonnet\"}\n",
+      "repo/.claude/settings.local.json": "{\n  \"model\": ]\n}\n",
+      "repo/.codex/config.toml": "model = ]\n",
+      "repo/CLAUDE.md": "Still readable.\n",
+      "repo/AGENTS.md": "Still readable.\n"
+    }
+  },
+  "F14": {
+    "cwd": ".",
+    "files": {
+      "repo/.claude/skills/outline/SKILL.md": "---\nname: outline\n---\nOutline a document.\n",
+      "repo/.agents/skills/outline/SKILL.md": "---\nname: outline\n---\nOutline a document.\n"
+    }
+  },
+  "F15": {
+    "cwd": "app",
+    "files": {
+      "repo/.codex/config.toml": "project_doc_fallback_filenames = [\"TEAM.md\", \"OTHER.md\"]\n",
+      "repo/OTHER.md": "Other notes.\n",
+      "repo/TEAM.md": "Team notes.\n",
+      "repo/app/AGENTS.md": "App notes.\n",
+      "repo/app/TEAM.md": "App team notes.\n"
+    }
+  },
+  "F16": {
+    "cwd": ".",
+    "files": {
+      "repo/CLAUDE.md": "Read @notes.md and @missing.md\n",
+      "repo/notes.md": "See @CLAUDE.md\n",
+      "repo/.claude/rules/pages.md": "---\npaths:\n  - \"pages/*.md\"\n---\nUse active voice.\n",
+      "repo/pages/index.md": "Example.\n"
+    },
+    "target": "pages/index.md"
+  }
+}

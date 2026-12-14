@@ -1,0 +1,126 @@
+# Does explaining a configuration add anything?
+
+**2026-12-14: a narrower case than "another linter."** In [F01](cases.md)
+AgentLens traced the selected **and displaced** Claude model to the same key
+in two files, then showed a different Codex source and a different instruction
+chain for the same launch directory. That combination is worth testing with
+users. The name `explain`, source attribution, path applicability, duplicate
+detection and cumulative Codex budget checks are **not** novel in this sample.
+The review does not establish market uniqueness or that people will keep the
+tool.
+
+## What was actually compared
+
+- **Observed:** [local AgentLens replay](replay.mjs), Windows, Node 24.22.3,
+  alpha working build, not a released package. SHA-256 of sorted CLI module
+  names and bytes, each NUL-terminated, as printed by the replay:
+  `4a95c54cc1133734070cc5242fee7c1ffcbc2e68c5b517b938cb56a23f5f18d2`.
+  16 baseline `compare` reports, two target variants and two F01 `explain`
+  reports. Review the individual contributions, not just the summary count.
+  The child process had a fresh environment and synthetic home, Node read
+  permissions for the checkout and case, no write grant, and the
+  [acceptance guard](../../tests/acceptance/guard.cjs) on common network,
+  worker and subprocess APIs. No guard or sentinel failure was observed.
+  This is not system-wide monitoring or validation of an installed package.
+- **Static comparison, not executed:** for each pinned competitor, read the
+  README, relevant source and test examples; apply the selected branches to
+  the exact [same case manifest](cases.json). Entries are narrow predictions
+  about those branches, not CLI transcripts, silence claims or total scores.
+  The other tools often take a **scan root** rather than separate launch and
+  target paths. Use `repo` as that root; only compare nested applicability
+  where a tool represents it. Do not move a nested document to the root to
+  make a check pass.
+- **Not tested:** competitor builds, dependencies, defaults outside the
+  reviewed paths, network behavior, complete reports, speed, installed
+  release parity, real provider sessions and human outcomes. Public source
+  retrieval was separate from fixture replay. No fully reviewed dependency
+  closure or isolated offline competitor runtime was available, so **zero
+  competitor binaries or tests were run**. No third-party code, fixture
+  bodies or packages were incorporated. No code-reuse license clearance is
+  implied.
+
+## Pinned evidence
+
+Links point to the reviewed repository revisions, not moving default
+branches. Dates are commit dates (UTC), not package publication dates.
+All were accessed 2026-12-14. The first link in each row is documentation;
+the remaining links are the source and test evidence for that column.
+
+| Column / revision date | Scope and closest documented workflow | Source and examples inspected |
+| --- | --- | --- |
+| **A** [dennishavermans/agentfile](https://github.com/dennishavermans/agentfile/blob/4fea947a7939f54f07704569ea972377c9045870/README.md) `4fea947` / 2026-12-11 | `doctor`, `context <path> --excluded`, `explain <target> --at <path>`: explanations, applicability, ranking and other declarations. The closest overlap. | [Explain resolver](https://github.com/dennishavermans/agentfile/blob/4fea947a7939f54f07704569ea972377c9045870/packages/core/src/resolver/explain.ts), [test cases](https://github.com/dennishavermans/agentfile/blob/4fea947a7939f54f07704569ea972377c9045870/packages/core/__tests__/explain.test.ts), [settings](https://github.com/dennishavermans/agentfile/blob/4fea947a7939f54f07704569ea972377c9045870/packages/core/src/discovery/settings.ts), [instructions](https://github.com/dennishavermans/agentfile/blob/4fea947a7939f54f07704569ea972377c9045870/packages/core/src/discovery/instructions.ts), [imports](https://github.com/dennishavermans/agentfile/blob/4fea947a7939f54f07704569ea972377c9045870/packages/core/src/discovery/shared.ts), [skills](https://github.com/dennishavermans/agentfile/blob/4fea947a7939f54f07704569ea972377c9045870/packages/core/src/discovery/skills.ts), [MCP](https://github.com/dennishavermans/agentfile/blob/4fea947a7939f54f07704569ea972377c9045870/packages/core/src/discovery/agents-mcp.ts) |
+| **B** [youssefsz/agentdoctor](https://github.com/youssefsz/agentdoctor/blob/a8c3a365c0ea3272eca87f917db0d88cb0e78d5e/README.md) `a8c3a36` / 2026-06-30 | `scan --format json --no-interactive`: repository readiness, facts, score evidence and recommendations. | [Finding IDs](https://github.com/youssefsz/agentdoctor/blob/a8c3a365c0ea3272eca87f917db0d88cb0e78d5e/docs/scoring.md), [file classification](https://github.com/youssefsz/agentdoctor/blob/a8c3a365c0ea3272eca87f917db0d88cb0e78d5e/crates/agentdoctor-engine/src/fs.rs), [skill metadata](https://github.com/youssefsz/agentdoctor/blob/a8c3a365c0ea3272eca87f917db0d88cb0e78d5e/crates/agentdoctor-engine/src/types.rs), [rules](https://github.com/youssefsz/agentdoctor/blob/a8c3a365c0ea3272eca87f917db0d88cb0e78d5e/crates/agentdoctor-engine/src/rules.rs), [fixture regressions](https://github.com/youssefsz/agentdoctor/blob/a8c3a365c0ea3272eca87f917db0d88cb0e78d5e/crates/agentdoctor-engine/tests/fixture_regressions.rs) |
+| **C** [zhupanov/agent-lint](https://github.com/zhupanov/agent-lint/blob/1e28b956579226d09ee4950a48963c33a2152050/README.md) `1e28b95` / 2026-12-01 | `agent-lint --format json .`: platform-specific validation, locations and related documents. In particular, not just per-file lint. | [Activation](https://github.com/zhupanov/agent-lint/blob/1e28b956579226d09ee4950a48963c33a2152050/src/platforms.rs), [dispatch](https://github.com/zhupanov/agent-lint/blob/1e28b956579226d09ee4950a48963c33a2152050/src/validators/mod.rs), [config](https://github.com/zhupanov/agent-lint/blob/1e28b956579226d09ee4950a48963c33a2152050/src/validators/codex_config.rs), [selection and budget](https://github.com/zhupanov/agent-lint/blob/1e28b956579226d09ee4950a48963c33a2152050/src/validators/instruction_files.rs), [skills](https://github.com/zhupanov/agent-lint/blob/1e28b956579226d09ee4950a48963c33a2152050/src/validators/skills.rs), [settings and hook tests](https://github.com/zhupanov/agent-lint/blob/1e28b956579226d09ee4950a48963c33a2152050/src/validators/hooks.rs), [path fixture](https://github.com/zhupanov/agent-lint/blob/1e28b956579226d09ee4950a48963c33a2152050/tests/fixtures/instruction_files/bare_extension/AGENTS.md) |
+| **D** [agentlint/agentlint](https://github.com/agentlint/agentlint/blob/f922222108dbc0bf7bc11b63f25097f7219eb86d/README.md) `f922222` / 2026-06-18 | `agentlint --json` from `@agentlinthq/cli`: scored readiness and fix suggestions. Not the similarly named Rust linter. | [Scan API](https://github.com/agentlint/agentlint/blob/f922222108dbc0bf7bc11b63f25097f7219eb86d/packages/cli/src/api.ts), [seeded tests](https://github.com/agentlint/agentlint/blob/f922222108dbc0bf7bc11b63f25097f7219eb86d/packages/cli/src/api.test.ts), [root lookup](https://github.com/agentlint/agentlint/blob/f922222108dbc0bf7bc11b63f25097f7219eb86d/packages/cli/src/rules/_helpers.ts), [discoverability rules](https://github.com/agentlint/agentlint/blob/f922222108dbc0bf7bc11b63f25097f7219eb86d/packages/cli/src/rules/discoverability.ts) |
+
+## Same-input findings
+
+Every row uses the [independent oracle](cases.md#independent-expected-results).
+Only the **AgentLens** column is an observation. Other columns are **source
+predictions** assuming ordinary readable fixture files, default checks and no
+ignores. `?` = no answer established for that question in the reviewed paths,
+not a negative feature claim. In D, `present` or `missing` refers only to
+`agents-md-exists` at `repo`, not a provider selection or overall grade.
+
+| Case | AgentLens observed | A: agentfile | B: AgentDoctor | C: Agent Lint | D: agentlint |
+| --- | --- | --- | --- | --- | --- |
+| F01 model and switch | Both Claude declarations at 2:3, local selected; Codex 1:1, trust unknown. Instruction sources 2 vs 1; manual-only vs candidate skill. | Reads both JSON files, but `REPORTED_SETTINGS_KEYS` omits `model`. Recognizes manual-only and generic skill roots. | AD012 groups both `outline` names; AD014 notices local file. | Validates local JSON and project TOML; paired model trace ? | Present; short-file warning. |
+| F02 launch vs target | 3 Claude launch inputs plus a candidate only with target; Codex 2 selected docs in both runs, nearer model selected. | Hierarchical regular and local docs; `context` is path-oriented. | Root docs match `detect_agent_file`; nested paths differ from those keys. | Recursive selection chooses app override; also evaluates subdirectory chains. | Present, independent of target. |
+| F03 import limit | Root plus 4 imports; partial, AL1004. | Ignores inline and fenced examples; checks relative imports. Depth limit ? | Root Claude file classified; hops ? | Four-hop boundary ? | Missing. |
+| F04 fallback | Claude regular candidate, Codex override selected. | `discoverAgentsMd` looks for regular name. | Canonical root exists. | Root override activates Codex selection and wins. | Present; shim check fails despite possible Claude fallback. |
+| F05 collisions | Two candidates per provider; duplicate notices, not a Claude dispatch decision. | Both repo skill directories recognized, not the sibling home in the scan. | AD012 groups same-name repo copies. | Both repo skill roots checked. | Missing. |
+| F06 selector order | Home copy disabled, repo candidate. | Repo `.agents` skill classed generic; selector order ? | Repo skill fact and config path; selector result ? | Repo metadata checks; user-rule order ? | Missing. |
+| F07 cap | Global 13 separate; project 4, 1 truncated, 0 excluded. | Regular nested documents discovered; exact cut ? | Root doc present; byte cut ? | Cumulative budget branch reports app at 4/5 used and sub at 5/5. | Present; measures lines. |
+| F08 blank override | Global regular selected; project regular **unknown**, less precise than pinned loader. | Regular document discovered. | Root regular counts. | Project selection takes override before content check. | Present; measures regular. |
+| F09 distrust | Explicitly untrusted; user model and global instructions, no project MCP. | Regular file discovered; user trust ? | Root doc and config path detected. | Repo-local config checker sees TOML; actual trust ? | Present. |
+| F10 hook sources | Two candidate maps each. Not handler or execution counts. | Shared and local hook groups parsed. | Shared settings classified as hooks, local as local settings; `.codex/hooks.json` is not a `.codex/hooks/` child. | Claude shared and local hook schemas checked. | Missing. |
+| F11 MCP | Both declarations disabled in entries; no connectivity claim. | Wrapped project MCP definition recognized. | Both MCP config paths classified. | MCP validation dispatched; rejection vs disablement ? | Missing. |
+| F12 mixed strategy | Model shadow/selection only; no permission verdict. | Reads project allow; settings collector excludes user file. | Shared file classified; rule precedence ? | User vs project outcome ? | Missing. |
+| F13 bad JSON + TOML | Two AL1001s; model contributions unknown, coverage partial. | Invalid local JSON reaches AGF003. | AD014 is about location, not parse success. | `SettingsLocalInvalid` and `CodexTomlInvalid` branches. | Present. |
+| F14 description | Claude candidate; Codex invalid, AL3101. | Missing description becomes empty in skill discovery. | AD011 for both; guidance, not proof of rejection by Claude. | Both frontmatter checks require nonempty description. | Missing. |
+| F15 fallbacks | Codex selects 12 then 11 bytes, matching root team and app regular. | Regular app doc discovered; alternate names ? | AD001 for missing canonical root. | Configured order picks team then app regular. | Missing despite usable fallback. |
+| F16 missing + cycle | AL1101 and AL1102; rule moves from unknown to candidate with target. | Relative missing import reaches AGF004; rule has a path scope. | Root Claude file detected; cycle ? | Claude configuration validation; cycle ? | Missing. |
+
+**Interpretation.** A already provides node-level explanations, including
+rank and other declarations. C already models the F07 budget and F15 fallback
+sequence. B's duplicate suggestion can be useful even when two providers do
+not share a namespace. D's missing-shim signal concerns portability, not
+whether the current Claude plugin picked a file. These are different jobs.
+F01 and F02 support testing a combined *why this value, what changes if I
+switch here* workflow. F05, F08 and F12 also show why it should not be sold
+as a runtime emulator. If an equivalent pinned workflow yields the same
+two-source trace and provider delta with comparable effort, drop the
+differentiation claim.
+
+## No-contact usability protocol
+
+**Not run.** No participants, recruitment, telemetry, signups, outreach or
+retention data. Both thresholds remain unmeasured. This protocol is for a
+future separately authorized local study, not permission to start one.
+
+1. Use ten independent, consenting developers, anonymous local slots only.
+   Provide an isolated copy of F01 and the same short command reference,
+   not this answer key. Counterbalance starting provider (five each). No
+   network, personal checkout, real home or vendor account. Use an
+   equivalent fresh variant with changed labels for any second tool; do
+   not score a memorized second attempt as first discovery.
+2. Prompt: "A teammate edited shared settings. Identify one unexpected
+   result here, show what caused it, and say what would change in the
+   other CLI." Time from revealing the task to the first correct, unaided
+   explanation. Accept the local model override with both sources, or the
+   different instruction chains with the import and selection reason.
+   Require a correct cross-provider distinction; guessing, listing files
+   or asserting a verified runtime model does not count.
+3. **Discovery gate:** at least **7 of 10** succeed in **under 120 seconds**.
+   Timeouts, hints and missing responses are not successes. Record only
+   anonymous elapsed seconds, correctness, help used and error category.
+4. **Retention gate:** at least **5 of the original 10** voluntarily keep
+   the tool for a second task. Operational definition for this proposal:
+   keep it available and independently use it again on a different synthetic
+   case within seven days, evidenced by an optional local tally without
+   reminders or callbacks. Nonresponse is not evidence of retention.
+   Count this separately from satisfaction or stated intent.
+
+Report raw counts and denominators, not a population estimate. If either
+gate misses, inspect misread scope, hidden losing sources and ambiguous
+trust labels before expanding provider coverage.
