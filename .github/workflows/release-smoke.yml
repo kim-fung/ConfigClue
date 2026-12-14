@@ -1,0 +1,54 @@
+name: Release smoke checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      included_minutes:
+        description: Private repository only - sufficient included minutes and a zero-spend limit verified
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'kimttfung/agentlens' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      (github.event.repository.visibility == 'public' ||
+      (github.event.repository.visibility == 'private' && inputs.included_minutes))
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [22, 24, 26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      NPM_CONFIG_AUDIT: 'false'
+      NPM_CONFIG_FUND: 'false'
+      NPM_CONFIG_UPDATE_NOTIFIER: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+          token: ''
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+      - run: node --test tools/staging/serve.test.mjs
+      - run: node tools/staging/check.mjs
