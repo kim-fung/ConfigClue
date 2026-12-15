@@ -1,4 +1,14 @@
-# Changelog
+# ConfigClue changelog
+
+## 0.2.0-rc.2 - unpublished
+
+- Rename the product to ConfigClue and the local package and executable to
+  `configclue`. No legacy command alias or registry install is provided.
+- Update JSON, SARIF, HTML and CLI labels. Keep `AL` rule IDs and finding
+  fingerprints. Accept fully validated RC1 v1 baselines as input and write
+  only `configclue-baseline` v1. The SARIF fingerprint key is `configclue/v1`.
+- Adopt Apache-2.0 and include the license in the offline archive. The
+  package remains private; this change does not publish it.
 
 ## 0.2.0-rc.1 - unpublished
 

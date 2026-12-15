@@ -47,7 +47,7 @@ export function renderSarif(report: ReturnType<typeof inspect>): string {
       ruleId: rule.id, ruleIndex, level: level(finding.severity),
       message: { text: `${rule.title}. ${rule.remediation}${note}` },
       // No source-content hashes. GitHub's uploader can add its own primaryLocationLineHash.
-      partialFingerprints: { "agentlens/v1": finding.fingerprint },
+      partialFingerprints: { [`${tool.name}/v1`]: finding.fingerprint },
       locations: site ? [site] : [],
       relatedLocations: related.length ? related : undefined,
       properties: { unlocated: !site, isNew: finding.isNew }

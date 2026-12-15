@@ -1,6 +1,6 @@
-# Compatibility manifest: local-files-v1
+# ConfigClue compatibility manifest: local-files-v1
 
-Reviewed **2026-12-14**. This manifest describes the unpublished 0.2.0-rc.1
+Reviewed **2026-12-14**. This manifest describes the unpublished 0.2.0-rc.2
 for fresh, local terminal sessions. Version anchors: [Claude Code 2.1.347](https://github.com/anthropics/claude-code/releases/tag/v2.1.347)
 (rolling documentation only) and [Codex CLI 0.177.4](https://github.com/openai/codex/releases/tag/rust-v0.177.4)
 (documentation and selected pinned source). **Neither vendor was executed.**
@@ -31,7 +31,7 @@ and [synthetic cases](research/cases.md). IDs below identify those cases.
 
 ## What the checks mean
 
-Run `agentlens rules` for all IDs, confidence, severity, supporting links
+Run `configclue rules` for all IDs, confidence, severity, supporting links
 and remediation. AL1001–1004 cover syntax, selected field types, duplicate
 definitions and limits. AL1101/1102 cover supported literal references.
 AL2001/2003 concern scalar precedence and unknown project trust. **AL2002
@@ -46,9 +46,11 @@ name only, not a verified secret. AL5105 reports excluded unsafe references.
 Strict JSON and TOML are required. Unknown settings are outside the declared
 subset; `complete-for-declared-scope` does not certify a full vendor schema,
 permissions policy, desktop/IDE/cloud behavior, native config parser or prompt.
-AgentLens does not honor custom environment homes, read `~/.claude.json`,
+ConfigClue does not honor custom environment homes, read `~/.claude.json`,
 or inspect agent account state. Provider paths that follow symlinks may differ
 from this deliberately narrower [file policy](../SECURITY.md).
+The RC2 rename changes the executable and tool identifiers, not the provider
+baseline. See the [v1 migration boundary](architecture.md#rc2-identity-boundary).
 
 ## Interpretation limits in the RC
 

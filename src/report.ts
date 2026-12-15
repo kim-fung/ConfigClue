@@ -11,7 +11,7 @@ import { applyPolicy } from "./policy.js";
 const header = { schemaVersion: "1.0", tool, redactionMode: "default" };
 export function catalog(id?: string) {
   const selected = rules.filter(rule => !id || id === rule.id);
-  if (!selected.length) throw new Usage("Unknown rule. Use agentlens rules.");
+  if (!selected.length) throw new Usage(`Unknown rule. Use ${tool.name} rules.`);
   return { ...header, command: "rules", rules: selected, exitCode: 0 } as const;
 }
 

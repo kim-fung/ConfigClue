@@ -1,8 +1,13 @@
-# AgentLens v0.1 private alpha: acceptance baseline
+# ConfigClue: original v0.1 private alpha acceptance baseline
 
 Frozen before implementation, 2026-12-14. These are gates, **not claims of passing**.
 Use only synthetic inputs. Independent release and research gates belong to the
 corresponding staging and evidence tracks.
+
+This historical scope predates the release candidates. For 0.2.0-rc.2,
+also apply the [RC gates](qa/rc-criteria.md) and verify that the installed
+`configclue` archive includes [Apache-2.0](../LICENSE), retains `AL` finding
+identities and accepts strictly valid RC1 baselines without changing them.
 
 | Gate | Required evidence |
 | --- | --- |
@@ -18,7 +23,7 @@ corresponding staging and evidence tracks.
 | AC10 | Validate JSON v1 schema, deterministic fingerprints/order except real clock, exits 0/1/2, plain non-TTY, errors on stderr. |
 | AC11 | Install tarball and run all five commands on Windows/macOS/Linux, Node 22 and 24; extend staging to Node 26. |
 | AC12 | HTML/share deferred to public phase. |
-| AC13 | Accurate installation instructions, evidence-based compatibility manifest, privacy/security documentation, no unsupported claims. License pending owner. |
+| AC13 | Accurate installation instructions, evidence-based compatibility manifest, privacy/security documentation, no unsupported claims. License was pending at the alpha baseline. |
 | AC14 | Independent competitor and usability validation. |
 | AC15 | Package contents allowlist, minimal pinned dependencies, least privilege, no publishing. |
 | AC16 | Cold CLI on 100 files/1 MiB: p50 <1 s, p95 <2 s, RSS <150 MiB. On 1,000 files: p95 <5 s, RSS <300 MiB. Accessible at 60–160 columns. |

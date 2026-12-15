@@ -26,7 +26,7 @@ const trace = (r, key, provider) => r.entries.filter(e => e.key === key && e.age
 const marker = "SYNTHETIC_PRIVATE_672";
 
 function fixture(t) {
-  const dir = mkdtempSync(join(realpathSync(tmpdir()), "agentlens-test-"));
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), "configclue-test-"));
   t.after(() => rmSync(dir, { recursive: true }));
   const root = join(dir, marker);
   const home = join(dir, "home");
@@ -43,11 +43,12 @@ function fixture(t) {
       cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe", "pipe"], timeout: 15000,
       env: {
         HOME: home, USERPROFILE: home, COLUMNS: String(columns),
-        AGENTLENS_QA_GUARD: JSON.stringify({ root, forbidden: args.includes("--include-user") ? forbidden : [home, ...forbidden] })
+        CONFIGCLUE_QA_VALUE: marker,
+        CONFIGCLUE_QA_GUARD: JSON.stringify({ root, forbidden: args.includes("--include-user") ? forbidden : [home, ...forbidden] })
       }
     });
     assert.match(result.output[3], /^ready\nreads:\d+\n$/);
-    assert.doesNotMatch(result.stdout + result.stderr, new RegExp(`${marker}|\\x1b|agentlens-test-`, "i"));
+    assert.doesNotMatch(result.stdout + result.stderr, new RegExp(`${marker}|\\x1b|configclue-test-`, "i"));
     assert.equal(result.status, code, result.stderr);
     if (result.stderr && !result.stderr.includes("coverage regressed")) {
       assert.equal(code, 2);
@@ -58,6 +59,7 @@ function fixture(t) {
   function json(args, code, forbidden) {
     const output = JSON.parse(run([...args, "--format", "json"], code, forbidden));
     assert.ok(validate(output), JSON.stringify(validate.errors));
+    assert.equal(output.tool.name, "configclue");
     assert.equal(output.exitCode, code ?? 0);
     const known = new Set(output.sources?.map(s => s.id));
     for (const loc of [...output.findings?.flatMap(f => f.locations) ?? [],
@@ -291,6 +293,10 @@ test("AC10 policy, no coverage, paths, invalid combinations, widths and all comm
   audit(["--strict-coverage"], 2);
   const demo = json(["demo"]);
   assert.deepEqual(json(["demo"]), demo);
+  assert.match(run(["--help"]), /ConfigClue[\s\S]+configclue audit \[path\]/);
+  assert.match(run(["demo"]), /Explain: configclue explain AL2001-/);
+  assert.ok(validate({ ...demo, tool: { name: "agentlens", version: "0.2.0-rc.1" } }));
+  assert.ok(!validate({ ...demo, tool: { name: "unrelated", version: demo.tool.version } }));
   const catalog = json(["rules"]);
   assert.equal(new Set(catalog.rules.map(r => r.id)).size, 18);
   assert.ok(!validate({ ...demo, sources: [{ id: "unknown" }] }));

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "AgentLens CLI report v1",
+  "title": "ConfigClue CLI report v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "tool", "redactionMode", "command", "exitCode"],
@@ -8,7 +8,10 @@
     "schemaVersion": { "const": "1.0" },
     "tool": {
       "type": "object", "additionalProperties": false, "required": ["name", "version"],
-      "properties": { "name": { "const": "agentlens" }, "version": { "type": "string" } }
+      "properties": {
+        "name": { "enum": ["configclue", "agentlens"], "description": "ConfigClue emits configclue. The legacy name is accepted for archived v1 reports." },
+        "version": { "type": "string" }
+      }
     },
     "command": { "enum": ["audit", "compare", "explain", "demo", "rules"] },
     "redactionMode": { "const": "default" },

@@ -9,6 +9,7 @@ type Coverage = keyof typeof coverageRank;
 const known = new Map<string, typeof rules[number]>(rules.map(rule => [rule.id, rule]));
 // Even maximum-length fingerprints must round-trip within SafeFS's 512 KiB input limit.
 const maxFingerprints = 3000;
+const baselineKind = "configclue-baseline";
 
 export interface Policy {
   failOn?: FailOn;
@@ -18,7 +19,7 @@ export interface Policy {
 }
 export interface Baseline {
   schemaVersion: "1.0";
-  kind: "agentlens-baseline";
+  kind: typeof baselineKind;
   version: 1;
   coverage: Coverage;
   providers: Agent[];
@@ -89,17 +90,17 @@ export function readPolicy(fs: SafeFS, root: string, cwd: string, path: string |
 function baseline(data: Table, bad: Usage): Baseline {
   const { schemaVersion, kind, version, coverage, fingerprints, providers } = fields(data,
     ["schemaVersion", "kind", "version", "coverage", "fingerprints", "providers"], bad);
-  if (schemaVersion !== "1.0" || kind !== "agentlens-baseline" || version !== 1 ||
+  if (schemaVersion !== "1.0" || (kind !== baselineKind && kind !== "agentlens-baseline") || version !== 1 ||
       coverage !== "none" && coverage !== "partial" && coverage !== "complete-for-declared-scope" ||
       !Array.isArray(providers) || !providers.every((a): a is Agent => a === "claude" || a === "codex") ||
       new Set(providers).size !== providers.length ||
       !Array.isArray(fingerprints) || fingerprints.length > maxFingerprints || !fingerprints.every(fingerprint) ||
       fingerprints.some(fp => fp.endsWith("-scan")) || new Set(fingerprints).size !== fingerprints.length) throw bad;
-  return { schemaVersion, kind, version, coverage, fingerprints, providers };
+  return { schemaVersion, kind: baselineKind, version, coverage, fingerprints, providers };
 }
 
 export function readBaseline(fs: SafeFS, root: string, cwd: string, path: string): Baseline {
-  const bad = new Usage("Expected a valid in-project AgentLens JSON baseline v1.");
+  const bad = new Usage("Expected a valid in-project ConfigClue JSON baseline v1.");
   return baseline(read(fs, root, cwd, path, bad), bad);
 }
 
@@ -116,7 +117,7 @@ export function createBaseline(report: {
     unique.add(finding.fingerprint);
     if (unique.size > maxFingerprints) throw new Usage(`Narrow the audit to at most ${maxFingerprints} fingerprints.`);
   }
-  return baseline({ schemaVersion: "1.0", kind: "agentlens-baseline", version: 1, coverage: report.coverage.status,
+  return baseline({ schemaVersion: "1.0", kind: baselineKind, version: 1, coverage: report.coverage.status,
     providers: represented(report.sources), fingerprints: [...unique].sort() }, new Usage("Cannot export these findings as a baseline v1."));
 }
 

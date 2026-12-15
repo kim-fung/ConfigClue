@@ -1,6 +1,6 @@
 import type { Finding } from "./rules.js";
 
-export const tool = { name: "agentlens", version: "0.2.0-rc.1" };
+export const tool = { name: "configclue", version: "0.2.0-rc.2" } as const;
 export const limits = {
   files: 1000, fileBytes: 524288, totalBytes: 20971520, directoryEntries: 1000,
   importDepth: 32, claudeHops: 4, parseDepth: 32, nodes: 10000, references: 1000

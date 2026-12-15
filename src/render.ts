@@ -15,7 +15,7 @@ export function wrap(text: string, width: number) {
   return lines.join("\n");
 }
 export function render(report: Report, verbose: boolean, width: number) {
-  const lines = [`AgentLens ${report.tool.version} | ${report.command}`];
+  const lines = [`ConfigClue ${report.tool.version} | ${report.command}`];
   if (report.command === "rules") {
     for (const r of report.rules) {
       lines.push("", `${r.id} ${r.severity} (${r.confidence}): ${r.title}`, r.why, `Next: ${r.remediation}`,
@@ -33,7 +33,7 @@ export function render(report: Report, verbose: boolean, width: number) {
       (report.policy.coverageRegression ? " | coverage regressed" : ""));
     if (report.policy.suppressed) lines.push(`Policy: ${report.policy.suppressed} suppressed (still visible).`);
     if (report.policy.expired) lines.push(`Warning: ${report.policy.expired} expired suppressions ignored.`);
-    if (report.coverage.status === "none") lines.push("No supported configuration found in this scope. Try agentlens demo, --include-user or choose an agent.");
+    if (report.coverage.status === "none") lines.push(`No supported configuration found in this scope. Try ${report.tool.name} demo, --include-user or choose an agent.`);
     if (report.comparison && report.command !== "audit") {
       lines.push("", "Compare: Claude Code vs Codex (conditional, not equivalent)");
       for (const row of report.comparison) {
@@ -75,7 +75,7 @@ export function render(report: Report, verbose: boolean, width: number) {
     for (const f of shown) {
       const state = f.suppressed ? " [suppressed]" : f.isNew === undefined ? "" : f.isNew ? " [new]" : " [existing]";
       lines.push("", `${f.id} ${f.severity} (${f.confidence})${state}: ${f.title}`, ...f.locations.map(where), `Why: ${f.why}`,
-        `Next: ${f.remediation}`, `Explain: agentlens explain ${f.fingerprint}`);
+        `Next: ${f.remediation}`, `Explain: ${report.tool.name} explain ${f.fingerprint}`);
       if (detail) lines.push(`Impact: ${f.impact}`, `Confirm: ${f.confirmation}`, ...f.docs);
       if (detail && f.binding === "scan-only") lines.push("Scan-only identity: cannot be waived or matched to a baseline.");
     }
