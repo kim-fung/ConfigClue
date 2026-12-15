@@ -119,7 +119,7 @@ async function filters(page, check) {
 
 export async function browserReports(files, check, control = false) {
   const { chromium } = createRequire(import.meta.url)('playwright-core');
-  const channel = process.env.AGENTLENS_QA_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chrome');
+  const channel = process.env.CONFIGCLUE_QA_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chrome');
   const browser = await chromium.launch({ channel, headless: true });
   let minimum = Infinity;
   let unresolved = 0;

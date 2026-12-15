@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync,
   rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join, matchesGlob } from 'node:path';
+import { dirname, isAbsolute, join, matchesGlob, relative, resolve, sep } from 'node:path';
 import { rcCases } from './rc.mjs';
 
 const json = JSON.stringify;
@@ -11,6 +11,10 @@ const project = '.claude/settings.json';
 const local = '.claude/settings.local.json';
 const codex = '.codex/config.toml';
 const malformed = '{\n  "model": ?\n}';
+const expectedRules = [
+  'AL1001', 'AL1002', 'AL1003', 'AL1004', 'AL1101', 'AL1102', 'AL2001', 'AL2003', 'AL2101',
+  'AL2102', 'AL2103', 'AL3101', 'AL3102', 'AL3201', 'AL3202', 'AL4101', 'AL5103', 'AL5105',
+];
 const has = (report, rule) => report.findings.some((f) => f.id === rule);
 const sourcePath = (s) => s.path.replaceAll('\\', '/');
 const paths = (report) => report.sources.map(sourcePath);
@@ -42,8 +46,8 @@ function snapshot(root, exclude = []) {
   return json(entries);
 }
 
-export async function runCases({ base, home, marker, manifest, pkg, run, links, privateOutput, check,
-  reason, rc, browser }) {
+export async function runCases({ base, home, marker, manifest, pkg, run, installedDemo, links, privateOutput, check,
+  reason, browser }) {
   let count = 0;
   let failures = 0;
   const seen = new Set();
@@ -61,7 +65,7 @@ export async function runCases({ base, home, marker, manifest, pkg, run, links, 
   function contract(report, command, status) {
     fields(report, schema, command);
     fields(report.tool, schema.properties.tool, 'tool');
-    check(report.schemaVersion === '1.0' && report.tool.name === 'agentlens' &&
+    check(report.schemaVersion === '1.0' && report.tool.name === 'configclue' &&
       report.tool.version === manifest.version && report.command === command &&
       report.redactionMode === 'default' && report.exitCode === status, 'incorrect report identity or exit');
     if (command === 'rules') {
@@ -89,13 +93,13 @@ export async function runCases({ base, home, marker, manifest, pkg, run, links, 
     for (const finding of report.findings) {
       fields(finding, schema.definitions.rule, 'finding');
       check(typeof finding.fingerprint === 'string' && finding.fingerprint.length > 0 &&
-        (rc || finding.fingerprint.startsWith(`${finding.id}-`)) && finding.locations.length &&
+        expectedRules.includes(finding.id) && finding.locations.length &&
         finding.remediation && finding.docs.length, 'missing fingerprint, location, action or docs');
       finding.locations.forEach(location);
       seen.add(finding.id);
     }
     if (command === 'compare' || command === 'demo' ||
-      (rc && command === 'audit' && Object.hasOwn(report, 'comparison'))) {
+      (command === 'audit' && Object.hasOwn(report, 'comparison'))) {
       check(json(report.comparison.map((c) => c.key).sort()) ===
         json(['hooks', 'instructions', 'mcp', 'model', 'skills']), 'incomplete comparison');
       for (const row of report.comparison) {
@@ -242,8 +246,8 @@ export async function runCases({ base, home, marker, manifest, pkg, run, links, 
   test('AC05/11 rule inventory and rule lookup', (root) => {
     const { rules } = machine(root, ['rules'], 0);
     for (const rule of rules) catalog.add(rule.id);
-    check(catalog.size === rules.length && catalog.size >= 12 && catalog.size <= 18 &&
-      [...catalog].every((id) => /^AL\d{4}$/.test(id)), 'expected 12-18 distinct rule IDs');
+    check(catalog.size === rules.length && json([...catalog].sort()) === json(expectedRules),
+      'expected the same 18 public AL rule IDs');
     for (const rule of rules) {
       check(rule.severity && rule.confidence && rule.remediation && rule.docs?.length,
         'rule lacks severity, confidence, remediation or documentation');
@@ -447,22 +451,45 @@ export async function runCases({ base, home, marker, manifest, pkg, run, links, 
       check(!result.stdout.trim(), 'invalid invocation wrote to stdout');
     }
   });
-  test('AC13 packaged README covers installation and usage', () => {
+  test('AC13/RC10 packaged quickstart and repository references', () => {
     const text = readFileSync(join(pkg, 'README.md'), 'utf8');
-    check(/npm (?:install|ci)\b/i.test(text) && /\baudit\b/.test(text) && /\bexplain\b/.test(text),
-      'missing npm installation and CLI workflow instructions');
+    check(text.includes('ConfigClue') && text.includes(`configclue-${manifest.version}.tgz`) &&
+      /npm install [^\n]*--offline/.test(text) && text.includes('npm exec --offline -- configclue demo') &&
+      text.includes('configclue audit') && text.includes('configclue explain'),
+    'missing local archive installation or renamed CLI examples');
+    const docs = [text, readFileSync(join(pkg, 'SECURITY.md'), 'utf8')];
+    for (const doc of docs) {
+      check(!/unlicensed|(?:npx|npm install)\s+agentlens\b/i.test(doc), 'obsolete licensing or command');
+      for (const [url] of doc.matchAll(/https:\/\/github\.com\/kimttfung\/configclue\b/gi)) {
+        check(url === 'https://github.com/kimttfung/ConfigClue', 'repository slug casing drift');
+      }
+      check(!/github\.com\/kimttfung\/agentlens\b/i.test(doc), 'legacy repository link');
+      for (const [, ref] of doc.matchAll(/(?:\]\(|\bsrc=")([^)"\s]+)/g)) {
+        if (/^(?:https:|#)/.test(ref)) continue;
+        const path = resolve(pkg, ref.split('#')[0]);
+        const rel = relative(pkg, path);
+        check(!isAbsolute(rel) && !rel.startsWith(`..${sep}`) && existsSync(path) && lstatSync(path).isFile(),
+          'missing or external local documentation target');
+      }
+    }
+    check(text.includes('https://github.com/kimttfung/ConfigClue/'), 'canonical source documentation absent');
   });
-  test('AC15 installed metadata, package scope and offline dependencies', () => {
-    const expected = rc ? manifest.version === '0.2.0-rc.1' : /^0\.1\.0-alpha\.\d+$/.test(manifest.version);
-    check(manifest.name === 'agentlens' && expected &&
-      manifest.bin?.agentlens?.replace(/^\.\//, '') === 'dist/cli.js', 'unexpected package identity or bin');
+  test('AC15/RC10 shipped Apache-2.0 license, package scope and offline dependencies', () => {
+    const repo = 'https://github.com/kimttfung/ConfigClue';
+    check(manifest.repository?.url === `git+${repo}.git` && manifest.homepage === `${repo}#readme` &&
+      manifest.bugs?.url === `${repo}/issues`, 'noncanonical repository metadata');
     const top = readdirSync(pkg);
     const allowed = new Set(['README.md', 'SECURITY.md', 'LICENSE', 'LICENSE.md', 'NOTICE', 'package.json',
       'dist', 'docs', 'schemas', 'demo', 'node_modules']);
     check(top.every((file) => allowed.has(file)), 'unexpected top-level package content');
     check(top.includes('README.md') && top.includes('demo') &&
       readdirSync(join(pkg, 'schemas')).some((file) => file.endsWith('.json')), 'missing README/demo/schema');
-    check(manifest.private === true, 'package not marked private');
+    const license = (path) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n').trim();
+    const shipped = license(join(pkg, 'LICENSE'));
+    check(/^Apache License\s+Version 2\.0, January 2004/.test(shipped) &&
+      shipped.includes('END OF TERMS AND CONDITIONS') &&
+      shipped === license(new URL('../../LICENSE', import.meta.url)),
+    'packaged LICENSE does not match the reviewed Apache-2.0 text');
     for (const path of readdirSync(pkg, { recursive: true })) {
       const name = path.replaceAll('\\', '/');
       if (name.startsWith('node_modules/')) continue;
@@ -483,6 +510,22 @@ export async function runCases({ base, home, marker, manifest, pkg, run, links, 
     }
     return `${deps.length} pinned direct dependencies`;
   });
+  test('RC10 installed npm executable, display name and machine identity', (root) => {
+    const viaShim = installedDemo();
+    contract(viaShim, 'demo', 0);
+    check(stable(viaShim) === stable(machine(root, ['demo'], 0)), 'offline npm bin and direct demo differ');
+    const help = cli(root, ['--help'], 0).stdout;
+    check(help.includes('ConfigClue') && help.includes('configclue <command>'), 'incorrect name or usage in help');
+    check(cli(root, ['--version'], 0).stdout.trim() === manifest.version, 'incorrect installed version');
+    put(root, project, model('sonnet'));
+    put(root, local, model('opus'));
+    for (const args of [['audit'], ['explain', 'setting:model'], ['compare', '--agents', 'claude,codex'],
+      ['rules', 'AL2001'], ['demo']]) {
+      check(help.includes(`configclue ${args[0]}`), `missing ${args[0]} command in help`);
+      check(cli(root, args, 0).stdout.includes('ConfigClue'), `missing ${args[0]} display name`);
+      machine(root, args, 0);
+    }
+  });
   test('AC16 redirected text labels and widths', (root) => {
     put(root, project, malformed);
     const widths = [];
@@ -499,7 +542,7 @@ export async function runCases({ base, home, marker, manifest, pkg, run, links, 
     }
     return `requested:max ${widths.join(', ')}`;
   });
-  if (rc) rcCases({ test, cli, audit, machine, partial, check, privateOutput, links, browser, marker, home,
+  rcCases({ test, cli, audit, machine, partial, check, privateOutput, links, browser, marker, home,
     pkg, put, snapshot, skill, has });
   for (const { label, fn } of cases) {
     const root = join(base, `case-${++count}`);
@@ -513,7 +556,10 @@ export async function runCases({ base, home, marker, manifest, pkg, run, links, 
     }
   }
   const missing = [...catalog].filter((id) => !seen.has(id));
-  if (missing.length) console.log(`RISK AC05 no positive observation of ${missing.join(', ')}`);
+  if (missing.length) {
+    console.error(`FAIL AC05 no positive observation of ${missing.join(', ')}`);
+    process.exitCode = 1;
+  }
   console.log(`Observed ${seen.size} distinct rule IDs. ${count - failures}/${count} case groups passed.`);
   console.log('RISK AC11/13/14/15/16 independent platform, documentation, usability, package and load evidence required.');
   if (failures) process.exitCode = 1;

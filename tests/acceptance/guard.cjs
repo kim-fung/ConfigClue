@@ -5,8 +5,8 @@ const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const { syncBuiltinESMExports } = require('node:module');
 
-const { root, forbidden, changeOnOpen } = JSON.parse(process.env.AGENTLENS_QA_GUARD);
-delete process.env.AGENTLENS_QA_GUARD;
+const { root, forbidden, changeOnOpen } = JSON.parse(process.env.CONFIGCLUE_QA_GUARD);
+delete process.env.CONFIGCLUE_QA_GUARD;
 const signal = (event) => fs.writeSync(3, `${event}\n`);
 const reject = (kind) => {
   signal(kind);

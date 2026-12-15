@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, linkSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, linkSync, readFileSync, renameSync, rmdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const project = '.claude/settings.json';
@@ -92,6 +92,8 @@ export function rcCases({ test, cli, audit, machine, partial, check, privateOutp
     const schema = JSON.parse(readFileSync(join(pkg, 'schemas', 'baseline-v1.json')));
     const baseline = JSON.parse(saved);
     check(schema.required.every((key) => Object.hasOwn(baseline, key)), 'baseline lacks required fields');
+    check(baseline.kind === 'configclue-baseline' && baseline.schemaVersion === '1.0' &&
+      baseline.version === 1, 'new baseline identity or version incorrect');
     const prior = audit(root, 1).findings.find((f) => f.id === 'AL1001');
     check(prior.binding === 'fixed-slot' && baseline.fingerprints.includes(prior.fingerprint),
       'baseline missed fixed original fingerprint');
@@ -115,6 +117,44 @@ export function rcCases({ test, cli, audit, machine, partial, check, privateOutp
     cli(root, ['audit', ...withBaseline], 2);
     put(root, 'base.json', saved);
     audit(root, 0, withBaseline);
+  });
+  test('RC11 legacy baseline input preserves scope and refuses reports or scan-only waivers', (root) => {
+    put(root, 'CLAUDE.md', '@missing.md\n');
+    const codex = put(root, '.codex/config.toml', 'model = "gpt-5"\n');
+    cli(root, createBaseline, 0);
+    const current = JSON.parse(file(root, 'base.json'));
+    const legacy = { ...current, kind: 'agentlens-baseline' };
+    const opts = [...withBaseline, '--fail-on', 'warning'];
+    const save = (doc) => put(root, 'base.json', json(doc));
+    const path = save(legacy);
+    const unchanged = audit(root, 0, opts);
+    check(unchanged.policy.baseline && unchanged.policy.newFindings === 0 &&
+      readFileSync(path, 'utf8') === json(legacy), 'legacy baseline ignored or silently rewritten');
+    put(root, 'CLAUDE.local.md', '@another.md\n');
+    check(audit(root, 1, opts).policy.newFindings > 0, 'legacy baseline hid a new warning');
+    rmSync(codex);
+    check(audit(root, 2, opts).policy.coverageRegression, 'legacy baseline lost provider protection');
+    put(root, '.codex/config.toml', 'model = "gpt-5"\n');
+    rmSync(join(root, 'CLAUDE.local.md'));
+    audit(root, 0, opts);
+    const historicalReport = { ...unchanged, tool: { name: 'agentlens', version: '0.2.0-rc.1' } };
+    const reportSchema = JSON.parse(readFileSync(join(pkg, 'schemas', 'report-v1.json')));
+    check(reportSchema.properties.tool.properties.name.enum?.includes(historicalReport.tool.name),
+      'archived v1 report identity absent from report schema');
+    put(root, `.claude/skills/${marker}/README.md`, 'No manifest');
+    const opaque = audit(root, [0, 1]).findings.find((f) => f.binding === 'scan-only');
+    check(opaque, 'missing opaque control');
+    rmSync(join(root, `.claude/skills/${marker}/README.md`));
+    rmdirSync(join(root, `.claude/skills/${marker}`));
+    audit(root, 0, opts);
+    for (const invalid of [historicalReport, { ...legacy, providers: undefined }, { ...legacy, kind: 'other' },
+      { ...legacy, version: 2 }, { ...legacy, providers: ['claude', 'claude'] },
+      { ...legacy, fingerprints: [opaque.fingerprint] }]) {
+      save(invalid);
+      const result = cli(root, ['audit', ...withBaseline, '--fail-on', 'none'], 2);
+      check(!result.stdout.trim() && readFileSync(path, 'utf8') === json(invalid),
+        'invalid legacy input was used for coverage or rewritten');
+    }
   });
   test('RC03 coverage regression overrides disabled finding threshold', (root) => {
     put(root, project, '{}');
@@ -226,6 +266,7 @@ export function rcCases({ test, cli, audit, machine, partial, check, privateOutp
     const doc = JSON.parse(cli(root, args, 1).stdout);
     check(doc.version === '2.1.0' && doc.runs.length === 1, 'expected a SARIF 2.1.0 run');
     const run = doc.runs[0];
+    check(run.tool.driver.name === 'configclue', 'wrong SARIF tool identity');
     const rules = new Set(run.tool.driver.rules.map((r) => r.id));
     check(run.results.every((r) => rules.has(r.ruleId) && r.message.text &&
       ['error', 'warning', 'note', 'none'].includes(r.level)), 'unresolved rule, message or level');
@@ -233,7 +274,7 @@ export function rcCases({ test, cli, audit, machine, partial, check, privateOutp
     const loc = badJson?.locations?.[0]?.physicalLocation;
     check(badJson?.level === 'error' && loc?.artifactLocation.uri === project &&
       loc.region.startLine === 1 && loc.region.startColumn === bad.indexOf('?') + 1 &&
-      Object.values(badJson.partialFingerprints ?? badJson.fingerprints ?? {}).includes(syntax.fingerprint),
+      badJson.partialFingerprints?.['configclue/v1'] === syntax.fingerprint,
     'incorrect SARIF location, level or identity');
     const skillError = run.results.find((r) => r.ruleId === 'AL3101');
     check(skillError && !skillError.locations?.length, 'private skill missing or path exposed');
@@ -349,7 +390,8 @@ export function rcCases({ test, cli, audit, machine, partial, check, privateOutp
         const html = file(root, name);
         check(/<!doctype html>/i.test(html) && /<html\b[^>]*\blang=/i.test(html) &&
           /<main\b/i.test(html) && /<h1\b/i.test(html) && /coverage/i.test(html) &&
-          /AL2001/.test(html), 'HTML missing document structure, coverage or known finding');
+          /AL2001/.test(html) && html.includes('ConfigClue'),
+        'HTML missing name, document structure, coverage or known finding');
         check(!/qa-private|\u202e|&lt;qa-private|%3cqa-private/i.test(html),
           'fixture content in markup');
         check(!/<(?:iframe|object|embed|base)\b|<(?:script|img|link|source)\b[^>]*\b(?:src|href)\s*=|@import\b/i.test(html),

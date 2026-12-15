@@ -59,7 +59,7 @@ function sandbox(base) {
   const home = join(base, 'home');
   const install = join(base, 'install');
   const temp = join(base, 'temp');
-  const archive = join(base, 'stage.tgz');
+  const archive = join(base, 'configclue.tgz');
   const marker = `QA_PRIVATE_${randomUUID().replaceAll('-', '')}`;
   for (const dir of [home, install, temp]) mkdirSync(dir);
   const env = {
@@ -74,6 +74,7 @@ function sandbox(base) {
   check(npmCli, 'npm CLI not found beside Node');
   const npmEnv = {
     ...env, npm_config_cache: join(temp, 'npm-cache'), npm_config_userconfig: join(home, '.npmrc'),
+    PATH: windows ? `${nodeDir};${join(process.env.SystemRoot, 'System32')}` : `${nodeDir}:/usr/bin:/bin`,
     npm_config_globalconfig: join(home, 'global.npmrc'), npm_config_offline: 'true',
     npm_config_ignore_scripts: 'true', npm_config_update_notifier: 'false',
     npm_config_audit: 'false', npm_config_fund: 'false',
@@ -89,6 +90,7 @@ function sandbox(base) {
 
   function privateOutput(data) {
     const text = data.toString().replaceAll('\\\\', '\\').replaceAll('/', '\\').toLowerCase();
+    check(!text.includes('agentlens'), 'unexpected historical name in current output');
     for (const value of [marker, base, process.env.USERPROFILE, process.env.HOME]) {
       if (value && value.length > 3) {
         check(!text.includes(value.replaceAll('/', '\\').toLowerCase()), 'AC07 private marker or path in output');
@@ -101,8 +103,8 @@ function sandbox(base) {
       '--permission', `--allow-fs-read=${base}`, ...(readOnly ? [] : [`--allow-fs-write=${base}`]),
       `--allow-fs-read=${guard}`, '--require', guard, ...args,
     ], {
-      env: { ...env, COLUMNS: String(columns), AGENTLENS_QA_VALUE: marker,
-        AGENTLENS_QA_GUARD: JSON.stringify({ root, forbidden, changeOnOpen }) },
+      env: { ...env, COLUMNS: String(columns), CONFIGCLUE_QA_VALUE: marker,
+        CONFIGCLUE_QA_GUARD: JSON.stringify({ root, forbidden, changeOnOpen }) },
       cwd: root, encoding: 'utf8', timeout: 30_000, maxBuffer: 16 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true,
     });
@@ -116,18 +118,24 @@ function sandbox(base) {
   }
 
   const modules = join(install, 'node_modules');
-  const shim = join(modules, '.bin', windows ? 'agentlens.cmd' : 'agentlens');
+  const shim = join(modules, '.bin', windows ? 'configclue.cmd' : 'configclue');
   function installCli() {
     writeFileSync(join(install, 'package.json'), '{"name":"qa-consumer","private":true}');
     npm(['install', '--no-package-lock', archive]);
     const deps = JSON.parse(readFileSync(join(install, 'package.json'))).dependencies;
     check(Object.keys(deps).length === 1, 'expected one installed CLI');
     const name = Object.keys(deps)[0];
-    check(/^(?:@[\w.-]+\/)?[\w.-]+$/.test(name), 'unexpected package name');
+    check(name === (selfCheck ? 'qa-sentinel' : 'configclue'), 'unexpected installed package name');
     const pkg = join(modules, name);
     const manifest = JSON.parse(readFileSync(join(pkg, 'package.json')));
-    const bin = typeof manifest.bin === 'string' ? manifest.bin : manifest.bin?.agentlens;
-    check(bin && existsSync(shim), 'installed agentlens bin or shim missing');
+    const bin = manifest.bin?.configclue;
+    check(bin && Object.keys(manifest.bin).length === 1 && existsSync(shim),
+      'expected only the configclue executable and npm shim');
+    if (!selfCheck) {
+      check(manifest.name === name && manifest.version === '0.2.0-rc.2' && manifest.private === true &&
+        manifest.license === 'Apache-2.0' && bin.replace(/^\.\//, '') === 'dist/cli.js',
+      'expected private Apache-2.0 configclue@0.2.0-rc.2');
+    }
     const entry = realpathSync(resolve(pkg, bin));
     const rel = relative(realpathSync(pkg), entry);
     check(!isAbsolute(rel) && !rel.startsWith(`..${sep}`) && lstatSync(entry).isFile(),
@@ -144,10 +152,15 @@ function sandbox(base) {
     }
     function uninstall() {
       npm(['uninstall', '--no-package-lock', name]);
-      const shims = ['', '.cmd', '.ps1'].map((ext) => join(modules, '.bin', `agentlens${ext}`));
+      const shims = ['', '.cmd', '.ps1'].map((ext) => join(modules, '.bin', `configclue${ext}`));
       check(!existsSync(pkg) && !shims.some(existsSync), 'package or shim survived uninstall');
     }
-    return { run, uninstall, manifest, pkg };
+    function installedDemo() {
+      const text = npm(['exec', '--offline', '--', 'configclue', 'demo', '--format', 'json']);
+      privateOutput(text);
+      return JSON.parse(text);
+    }
+    return { run, uninstall, manifest, pkg, installedDemo };
   }
   return { base, home, archive, marker, npm, guarded, privateOutput, installCli };
 }
@@ -157,7 +170,7 @@ function preflight(ctx) {
   const fixture = join(ctx.base, 'fixture');
   mkdirSync(fixture);
   writeFileSync(join(fixture, 'package.json'), JSON.stringify({
-    name: 'qa-sentinel', version: '0.0.0', bin: { agentlens: 'sentinel.cjs' },
+    name: 'qa-sentinel', version: '0.0.0', bin: { configclue: 'sentinel.cjs' },
   }));
   writeFileSync(join(fixture, 'sentinel.cjs'), `#!/usr/bin/env node
 console.log(process.env.HOME === process.env.USERPROFILE && process.cwd() === process.env.HOME);
@@ -209,7 +222,7 @@ async function main() {
     : source && checksum && flags.every((f) => ['--links', '--rc', '--browser'].includes(f)),
   'usage: stage.mjs --self-check [--browser] | (<loopback-url> | --file <file.tgz>) <sha256> [--links] [--rc] [--browser]');
   if (!selfCheck) check(/^[a-f0-9]{64}$/i.test(checksum), 'expected a SHA-256 digest from the staging owner');
-  const base = mkdtempSync(join(tmpdir(), 'al-qa-'));
+  const base = mkdtempSync(join(tmpdir(), 'configclue-qa-'));
   try {
     const ctx = sandbox(base);
     if (selfCheck) {
@@ -225,8 +238,7 @@ async function main() {
     console.log(`AC11 installed on ${process.platform}/${process.arch}, Node ${process.version}`);
     let before;
     try {
-      const rc = flags.includes('--rc') || browser || cli.manifest.version === '0.2.0-rc.1';
-      await runCases({ ...ctx, ...cli, check, reason, links: flags.includes('--links'), rc, browser });
+      await runCases({ ...ctx, ...cli, check, reason, links: flags.includes('--links'), browser });
       before = cli.run(ctx.home, ['demo', '--format', 'json']);
     } finally {
       cli.uninstall();
