@@ -79,11 +79,12 @@ export function render(report: Report, verbose: boolean, width: number, followUp
         `Next: ${f.remediation}`);
       if (report.command === "audit" || report.command === "compare") {
         if (index === 0) {
-          lines.push("Explain: reuse your original launcher and working directory.");
+          lines.push("Use the same working directory and original launcher.",
+            "From source, replace configclue with node dist/cli.js.");
           if (followUp?.auditPath) lines.push("Pass the original audit path as --cwd.");
           if (followUp?.repeat.length) lines.push(`Reuse: ${followUp.repeat.join(", ")}.`);
         }
-        lines.push(`  explain ${f.fingerprint}`);
+        lines.push(`  ${report.tool.name} explain ${f.fingerprint}`);
       } else if (report.command === "explain") lines.push(`Fingerprint: ${f.fingerprint}`);
       if (detail) {
         lines.push(`Impact: ${f.impact}`);
@@ -92,15 +93,20 @@ export function render(report: Report, verbose: boolean, width: number, followUp
       }
       if (detail && f.binding === "scan-only") lines.push("Scan-only identity: cannot be waived or matched to a baseline.");
     }
-    if (shown.length < findings.length && report.command !== "demo") lines.push(`${findings.length - shown.length} more findings. Use --verbose.`);
+    const omitted = findings.length - shown.length;
+    if (omitted) {
+      const hint = report.command === "demo" ? "Use the same launcher with demo --verbose." : "Use --verbose.";
+      lines.push(`${omitted} more finding${omitted === 1 ? "" : "s"}. ${hint}`);
+    }
     if (detail) {
       lines.push("", "Sources", ...report.sources.map(s => `${s.id} ${s.agent} ${s.scope} ${s.path} (${s.state})`));
       lines.push("", ...report.coverage.assumptions, "Not inspected:", ...report.coverage.notInspected);
     } else {
       lines.push("", report.scenario.projectTrust === "untrusted" ? "Codex project excluded: untrusted. Policy and session overrides unknown." :
-        "Assumes trust. Policy and session overrides not inspected.",
-        report.command === "demo" ? "For the full demo, use the same launcher with demo --verbose" :
-          report.scenario.includeUser ? "Use --verbose for the full trace." : "User files excluded. Use --verbose for the full trace.");
+        "Assumes trust. Policy and session overrides not inspected.");
+      if (report.command !== "demo") {
+        lines.push(report.scenario.includeUser ? "Use --verbose for the full trace." : "User files excluded. Use --verbose for the full trace.");
+      }
     }
   }
   return wrap(lines.join("\n"), width);
