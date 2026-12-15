@@ -1,9 +1,11 @@
 # Release controls: production blocked
 
-**No registry release is authorized.** `agentlens` is a working name already
-used by an unrelated registry package. Neither `npx agentlens` nor
-`npm install agentlens` installs this project. Keep `private: true` and
-`UNLICENSED`. Public source visibility grants no distribution license.
+**No registry release is authorized.** ConfigClue is the
+[public source project](https://github.com/kimttfung/ConfigClue). Its package
+and executable are `configclue`; the project uses [Apache-2.0](../../LICENSE).
+Keep `private: true`. Use a reviewed checkout or verified local archive only.
+Personal npm publishing is intended, but registry authority, npm 2FA and
+approval for the exact release remain unverified.
 No workflow here has publish credentials, an identity-token grant, or a
 release trigger.
 
@@ -23,6 +25,8 @@ Record the full clean revision, version, platform, Node and npm, archive
 SHA-256, npm SHA-512 integrity, lockfile SHA-256, manifest count, CI links
 and independent acceptance. The RC stage includes a production-only CycloneDX
 SBOM made with `npm sbom --omit=dev --package-lock-only --sbom-format cyclonedx`.
+Run that step in a temporary `configclue` directory with only the manifest
+and lockfile: npm can use the checkout directory as the root component name.
 The lock inventory is checked against the installed bundle; it is **not**
 signed provenance. Preserve the original verified bytes: line endings,
 compiler and npm versions may affect cross-host reproducibility.
@@ -42,7 +46,11 @@ candidate. Do not apply automatic major upgrades or `npm audit fix --force`.
 | `smol-toml@1.9.1` | BSD-3-Clause | `LICENSE` notice, conditions, disclaimer and no-endorsement clause |
 | `yaml@2.9.1` | ISC | `LICENSE` copyright, permission and disclaimer |
 
-The release harness checks each declared version, license, exact notice bytes
+The release harness checks the installed project's `LICENSE` against the
+official [Apache-2.0 text](https://api.github.com/licenses/apache-2.0) (the
+UTF-8 `body`, 11,357 bytes, SHA-256
+`c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4`).
+It also checks each declared version, license, exact notice bytes
 and bundled path inventory. For an upgrade, inspect the actual new contents
 and upstream terms before updating those pins. Path digests cover sorted
 `npm pack --json` paths under `node_modules/<name>/`, joined with LF and no
@@ -51,7 +59,18 @@ SHA-512 lock integrity, fresh install and a trusted final archive digest too.
 The alpha used some SHA-1 lock entries; the RC rejects them. These technical
 checks are not legal approval of the project or its redistribution.
 
-## Preparation rehearsal (2026-12-14, not final release evidence)
+## ConfigClue RC2 rehearsal
+
+On 2026-12-14, Windows ARM64, Node 24.22.3 and npm 11.19.1, the local
+`configclue@0.2.0-rc.2` working-tree archive had SHA-256
+`41013d772fd72ad662545544c7c8544dc2cf9fdb11d4a077107c4b3fae4fc5dc`.
+The offline guard passed 43/43 groups. The [recovery rehearsal](staging.md#rehearse-a-failed-upgrade-and-recover)
+rejected a wrong pin, retained RC1 through an intentional exit-2 readiness
+failure, promoted RC2 and restored RC1 under its original package name with
+byte-identical demo output. The production preflight stopped with exit 2.
+These are package checks, not hosted, public-release or final HTTP evidence.
+
+## Historical RC1 preparation (2026-12-14, not RC2 evidence)
 
 On Windows ARM64 with Node 24.22.3 and npm 11.19.1, a disposable, clean-install
 build of the in-progress RC yielded archive SHA-256
@@ -77,15 +96,15 @@ accessibility checks, independent QA and hosted results before sign-off.
 
 ## Owner checklist before a future release
 
-1. Resolve the final name, registry scope, authorized owning organization,
-   maintainers, repository metadata, license, notices and contribution terms.
-   Obtain written owner approval for the exact tag, package and distribution
-   channel. Stop on any uncertainty. Never attempt to take over the existing
-   registry name. Confirm package ownership separately before any bootstrap.
+1. Verify the intended personal npm account, its right to publish `configclue`,
+   maintainers, repository metadata, Apache-2.0 text and dependency notices.
+   GitHub ownership does not prove npm authority. Obtain written approval for
+   the exact tag, package and distribution channel before changing `private`
+   or bootstrapping a package. Stop on any uncertainty.
 2. Require [2FA](https://docs.npmjs.com/about-two-factor-authentication/) on
-   maintainer and registry accounts, protect recovery methods, verify access
-   from a second authorized maintainer and review who can change release
-   workflows, environments and tags. No shared credentials or long-lived
+   maintainer and registry accounts. Protect and test account recovery and
+   review who can change release workflows, environments and tags.
+   No shared credentials or long-lived
    automation token. Keep PR checks unable to publish.
 3. Require a green protected revision, the nine release-smoke jobs, a clean
    dependency review, independent staged acceptance, accessibility evidence,

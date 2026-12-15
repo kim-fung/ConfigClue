@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { loadBundle, stagingServer } from './serve.mjs';
 
 test('only fixed in-memory resources on the exact loopback host are readable', async t => {
-  const files = new Map([['agentlens.tgz', Buffer.from('test bytes')], ['private', Buffer.from('not served')]]);
+  const files = new Map([['configclue.tgz', Buffer.from('test bytes')], ['private', Buffer.from('not served')]]);
   const server = stagingServer(files).listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
@@ -25,15 +25,18 @@ test('only fixed in-memory resources on the exact loopback host are readable', a
   assert.equal(home.headers['cache-control'], 'no-store');
   assert.equal(home.headers['access-control-allow-origin'], undefined);
   assert.match(home.headers['content-security-policy'], /default-src 'none'/);
-  assert.doesNotMatch(home.body, /href="\/report\.html"/);
+  assert.match(home.body, /href="\/configclue\.tgz"/);
+  assert.match(home.body, /npm exec --offline -- configclue demo/);
   assert.equal((await get('/report.html')).status, 404);
-  assert.equal((await get('/agentlens.tgz')).body, 'test bytes');
-  const head = await get('/agentlens.tgz', 'HEAD');
+  const archive = await get('/configclue.tgz');
+  assert.equal(archive.body, 'test bytes');
+  assert.equal(archive.headers['content-disposition'], 'attachment; filename="configclue.tgz"');
+  const head = await get('/configclue.tgz', 'HEAD');
   assert.equal(head.status, 200);
   assert.equal(head.body, '');
   assert.equal((await get('/', 'POST')).status, 405);
   assert.equal((await get('/', 'GET', { Host: 'example.invalid' })).status, 404);
-  for (const path of ['/private', '/..', '/%2e%2e/private', '//agentlens.tgz', '/?input=x']) {
+  for (const path of ['/private', '/..', '/%2e%2e/private', '//configclue.tgz', '/?input=x']) {
     assert.equal((await get(path)).status, 404);
   }
   assert.throws(() => loadBundle('../'), assert.AssertionError);
@@ -42,7 +45,7 @@ test('only fixed in-memory resources on the exact loopback host are readable', a
 test('only the full RC report may run its hash-matched filter script', async t => {
   const hash = createHash('sha256').update('void 0').digest('base64');
   const report = Buffer.from(`<meta content="script-src 'sha256-${hash}'"><script>void 0</script>`);
-  const files = new Map([['agentlens.tgz', Buffer.from('test bytes')], ['report.html', report],
+  const files = new Map([['configclue.tgz', Buffer.from('test bytes')], ['report.html', report],
     ['share.html', Buffer.from('<title>Summary</title>')]]);
   assert.throws(() => stagingServer(new Map([...files, ['report.html', Buffer.from('<script>void 1</script>')]])),
     /differs from the CLI content policy/);

@@ -9,7 +9,7 @@ body:
   - type: input
     id: environment
     attributes:
-      label: AgentLens version, OS and Node major
+      label: ConfigClue version, OS and Node major
     validations:
       required: true
   - type: textarea

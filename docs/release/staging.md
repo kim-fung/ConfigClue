@@ -1,14 +1,14 @@
-# Local staging and recovery
+# ConfigClue local staging and recovery
 
 This runbook covers the CLI, not a hosted product. A public source repository
 does not make staging public. **Hold release until the [acceptance gates](../acceptance.md)
-have evidence for the exact package**, including [independent QA](../qa/staging.md).
+have evidence for the exact package**, including [independent QA](../qa/rc-criteria.md).
 An absent result is a release risk, not a pass.
 
 ![Installed demo: Claude's local opus overrides shared sonnet at line 2, column 3 of each file. Runtime selection is unknown.](demo.svg)
 
-This excerpt comes from `agentlens demo --verbose` at 80 columns, installed
-from the [pinned source](https://github.com/kimttfung/configclue/commit/4c88b5b43e22ad9d1f17b5973938776e46631b83).
+This excerpt comes from `configclue demo --verbose` at 80 columns, installed
+from the [RC2 rehearsal package](controls.md#configclue-rc2-rehearsal).
 The synthetic scenario has nine sources and two findings. The local
 `.claude/settings.local.json` selects `opus` over `sonnet` in
 `.claude/settings.json` among inspected files only. Use the live stage's
@@ -33,17 +33,18 @@ node tools/staging/check.mjs --stage
 
 `check.mjs` without flags is the disposable package smoke and rollback check.
 `--guarded` on Node 24 runs the independent harness self-check and installed
-RC acceptance with link tests; it intentionally refuses an alpha. The file-only
-run does not cover HTTP. Repeat against the live URL for release evidence.
+RC2 acceptance with link tests. It intentionally rejects other versions.
+The file-only run does not cover HTTP. Repeat against the live URL for release evidence.
 `--bench` adds load measurements; `--stage` also saves the actual archive,
-transcript, JSON and evidence in a new `agentlens-stage-*` directory under
+transcript, JSON and evidence in a new `configclue-stage-*` directory under
 the operating system's temporary directory. Nothing is published. Review exit
 status and every `load[].pass` before sign-off. A performance miss returns 1
 and retains the measurements for diagnosis. Failed integrity or installation
 checks stop before producing a candidate.
 
 The harness compares dry-run and actual pack manifests and SHA-512 integrity,
-checks bundled file sets, license notices, schemas, lockfile and pinned versions,
+checks the official Apache-2.0 license, bundled file sets, dependency notices,
+schemas, lockfile, SBOM metadata and pinned versions,
 then uses an empty offline npm cache, disabled lifecycle scripts,
 a new install slot and a synthetic home. It invokes the installed npm shim for
 audit, explain, compare, rules and demo in text and JSON, exercises malformed
@@ -55,7 +56,7 @@ Use the printed `node tools/staging/serve.mjs ...` command in the same OS
 account. It verifies the bundle digest, reads only the fixed files into memory
 once, binds only `127.0.0.1` on an OS-assigned port and prints the URL and PID.
 Do not forward the port. Send the package's **SHA-256** from the harness
-separately from the `/agentlens.tgz` link. The last argument to the server is
+separately from the `/configclue.tgz` link. The last argument to the server is
 the **bundle** digest, not the package digest. A null revision means the
 checkout was dirty or changed: do not claim a commit identifies those bytes.
 Rebuild from clean source before release.
@@ -74,7 +75,7 @@ Rebuild from clean source before release.
   transcript and `evidence.json`. RC bundles add `/report.html` (the demo with
   one hash-authorized inline filter), `/share.html` (script-free, aggregate
   project summary), `/baseline.json`, `/issues.sarif` and `/sbom.json`.
-  The original six-file alpha bundle and its digest remain usable.
+  Start historical bundles with their matching release tools, not this server.
   Check headings, link names, Tab focus and narrow
   reflow, and separately exercise terminal widths 60 through 160. Manual
   assistive-technology testing is not implied by semantic HTML.
@@ -109,7 +110,7 @@ distinct, read skill paths and the entire byte count, with no limit finding.
 Skill bodies are on demand: this measures supported discovery and metadata,
 not execution or maximum parse complexity.
 
-Each corpus uses 20 fresh `agentlens audit . --format json` processes. Measure
+Each corpus uses 20 fresh `configclue audit . --format json` processes. Measure
 wall time around synchronous spawn through exit, including the npm shim, Node
 startup, a small RSS preload, scan and stdout capture, excluding generation and
 parent-side JSON checks. There is no measured-process reuse or discarded
@@ -135,13 +136,13 @@ concurrent CI timings with controlled local trials.
    recorded process ID). Verify the old link no longer serves the package.
    Never kill processes by executable name.
 2. In the dedicated, disposable install folder only, run
-   `npm uninstall --offline --ignore-scripts --no-audit --no-fund agentlens`.
-   Check that `node_modules/agentlens` and all `node_modules/.bin/agentlens`
+   `npm uninstall --offline --ignore-scripts --no-audit --no-fund configclue`.
+   Check that `node_modules/configclue` and all `node_modules/.bin/configclue`
    shims (including `.cmd` and `.ps1`) are absent. Remove only that disposable
    slot. Do not remove or edit the inspected project, home, or global tools.
 3. To restore a **known-good** copy, independently verify the retained tarball
    against its trusted digest, then install in a new empty slot:
-   `npm install --offline --ignore-scripts --no-audit --no-fund ./agentlens.tgz`.
+   `npm install --offline --ignore-scripts --no-audit --no-fund ./configclue.tgz`.
    Run the installed CLI against the original synthetic inputs. Compare audit
    and explain JSON byte-for-byte and check the inputs remained unchanged.
    Use the original verified bundle and a new loopback link if serving again.
@@ -152,30 +153,33 @@ concurrent CI timings with controlled local trials.
 
 ## Rehearse a failed upgrade and recover
 
-Retain the actual verified `1dea79f` alpha tarball outside the checkout with
-SHA-256 `eb67044bc206c17adb111e81cbf81189b3bc07cad94caa2e6bb646f0ede13030`.
+Retain the actual [RC1](https://github.com/kimttfung/ConfigClue/commit/963e227c4b74b324adf63cf908aed2afcb8df87e)
+`agentlens@0.2.0-rc.1` tarball outside the checkout with SHA-256
+`d99dc4f55df963ea06fd7870f547b611faa4b43ca6c7dc63e03ed53b82030a5f`.
 Do not regenerate it from a branch: even documentation line endings can change
 the digest. Obtain the new archive and its pin by separate trusted channels.
 
 ```sh
-node tools/release/rollback.mjs "$verifiedAlpha" "$rcArchive" "$trustedRcSha256"
+node tools/release/rollback.mjs "$verifiedRc1" "$configClueRc2" "$trustedRc2Sha256"
 ```
 
-The tool installs the alpha offline in a disposable slot and records its
-demo. It rejects a bad pin before installation. It then installs the real RC
+The tool installs RC1 offline in a disposable slot and records its demo.
+It rejects a bad pin before installation. It then installs `configclue@0.2.0-rc.2`
 in another slot and deliberately fails its readiness command (invalid option,
 exit 2), verifying the previous demo remains byte-identical. A successful
-upgrade and a fresh reinstall of the reverified alpha each change the active
-slot by same-directory pointer rename. The restored demo must match the
+upgrade and a fresh reinstall of the reverified RC1 each change the active
+slot by same-directory pointer rename. Each probe verifies the package name,
+version, executable mapping and shim. The restored demo must match the
 original. Only temporary slots are deleted; the input tarballs and any
 running preview are untouched. This is a local rehearsal, not a production
 deployment, a guarantee of atomic host changes or an RTO measurement.
 
 ## Automatic public checks
 
-Require **`AgentLens verification`** (GitHub Actions, [CI](../../.github/workflows/ci.yml))
-on `main`. This is the single non-matrix job for public PRs targeting main and
-pushes to main. Use the ordinary `pull_request` event even for forks, never
+Require **`ConfigClue verification`** (GitHub Actions, [CI](../../.github/workflows/ci.yml))
+on `main` after the renamed check passes. This is the single non-matrix job
+for public PRs targeting main and pushes to main. Use the ordinary
+`pull_request` event even for forks, never
 `pull_request_target`. Keep fork approvals, review of workflow changes and
 branch protections under the owner's control. The job has read-only contents,
 no persisted credentials, secrets, caching, uploads or publishing rights, and
@@ -184,21 +188,27 @@ scanner import boundaries, formatting, regressions, runtime/schema agreement
 and guarded offline packaging. Inline staging is not exposed in CI.
 
 The [consumer example](../../examples/consumer.yml) builds a separately pinned
-AgentLens source checkout, **not** the PR's code. `--ci` disallows policy
+ConfigClue source checkout, **not** the PR's code. `--ci` disallows policy
 suppressions and personal scope. Review the full source SHA
-before copying it to a public project's workflow. It never installs a package
-named `agentlens` from a registry. Strict coverage intentionally blocks empty
+before copying it to a public project's workflow. It never installs
+`configclue` from a registry. Strict coverage intentionally blocks empty
 or partial scans. Use only synthetic repositories for rehearsal.
 
 See [release controls](controls.md) for dependency review, ownership, approval
 and the mandatory stop before any external distribution.
 
-## Optional hosted compatibility check (AC11, AC15)
+## Hosted compatibility matrix (AC11, AC15)
 
-The [manual workflow](../../.github/workflows/release-smoke.yml) accepts only
-owner dispatch and owner reruns on this repository's `main`. No push, PR,
-schedule or release trigger. Public repositories use standard GitHub-hosted
-runners. A private run also requires the owner to verify sufficient included
+The [smoke workflow](../../.github/workflows/release-smoke.yml) accepts manual
+dispatch only from the owner on `main`. Before merge it also runs on public
+`release/*` pull requests targeting `main` in this repository. The original
+actor and rerun actor must both be the owner. The PR author must match the
+owner login and ID, and both base and head repository IDs must match the
+pinned repository ID `1497025641`. Fork, private and non-release PRs do
+not run the matrix. No push, schedule, tag or publication trigger.
+
+The matrix uses standard GitHub-hosted runners. A private manual run also
+requires the owner to verify sufficient included
 minutes and a zero-spend limit and explicitly confirm that gate. The checkbox
 does not enforce billing settings. If uncertain, **do not dispatch**.
 

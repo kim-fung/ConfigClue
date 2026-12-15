@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const candidate = '0.2.0-rc.1';
+export const candidate = '0.2.0-rc.2';
+const apacheLicense = 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4';
 const runtime = {
   'jsonc-parser': ['3.3.1', 'MIT', 'LICENSE.md', 'c3a24c02d678e5f0711623dcf3ab3f243b273c2633f638a1fa8e35fb7c7f8e4d'],
   'smol-toml': ['1.9.1', 'BSD-3-Clause', 'LICENSE', 'fa5659948374d4f555594f47f6da073b40dc503e921aeeece30df4362b3051a5'],
@@ -25,9 +26,14 @@ export function reviewBundles(paths) {
   }
 }
 
-export function reviewPackage(root, pkg, npm) {
+export function reviewPackage(root, work, pkg, npm) {
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json')));
   assert.equal(lock.lockfileVersion, 3);
+  assert.equal(lock.name, pkg.name);
+  assert.equal(lock.version, candidate);
+  assert.equal(lock.packages[''].name, pkg.name);
+  assert.equal(lock.packages[''].license, pkg.license);
+  assert.deepEqual(lock.packages[''].bin, pkg.bin);
   assert.equal(lock.packages[''].version, pkg.version);
   for (const group of ['dependencies', 'devDependencies']) {
     assert.deepEqual(lock.packages[''][group], pkg[group]);
@@ -36,31 +42,48 @@ export function reviewPackage(root, pkg, npm) {
       assert.equal(lock.packages[`node_modules/${name}`].version, version);
     }
   }
-  const weak = [];
   for (const [name, dep] of Object.entries(lock.packages)) {
     if (!name) continue;
-    if (dep.integrity?.startsWith('sha1-')) weak.push(name);
-    else assert.match(dep.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/, `Missing SHA-512: ${name}`);
+    assert.match(dep.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/, `Missing SHA-512: ${name}`);
   }
-  if (pkg.version === candidate) assert.equal(weak.length, 0, 'RC requires SHA-512 lock entries');
-  if (weak.length) console.warn(`Release risk: SHA-1 lock entries: ${weak.join(', ')}`);
-  const sbom = JSON.parse(npm(root, 'sbom-cache', 'sbom', '--offline', '--package-lock-only',
+  // npm uses the checkout directory name for the CycloneDX root component.
+  const inventory = join(work, pkg.name);
+  mkdirSync(inventory);
+  for (const file of ['package.json', 'package-lock.json']) {
+    copyFileSync(join(root, file), join(inventory, file));
+  }
+  const sbom = JSON.parse(npm(inventory, 'sbom-cache', 'sbom', '--offline', '--package-lock-only',
     '--sbom-format', 'cyclonedx', '--omit=dev'));
   assert.equal(sbom.bomFormat, 'CycloneDX');
+  assert.equal(sbom.metadata.component.name, pkg.name);
   assert.equal(sbom.metadata.component.version, pkg.version);
+  assert.equal(sbom.metadata.component.purl, `pkg:npm/${pkg.name}@${pkg.version}`);
+  assert.equal(sbom.metadata.component.licenses[0].license.id, pkg.license);
   assert.deepEqual(sbom.components.map(c => c.name).sort(), Object.keys(runtime));
   for (const [name, [version, license]] of Object.entries(runtime)) {
     const component = sbom.components.find(c => c.name === name);
     assert.equal(component.version, version);
     assert.equal(component.licenses[0].license.id, license);
+    const hash = component.hashes.find(h => h.alg === 'SHA-512');
+    assert.equal('sha512-' + Buffer.from(hash.content, 'hex').toString('base64'),
+      lock.packages[`node_modules/${name}`].integrity, `SBOM hash mismatch: ${name}`);
     assert.equal(pkg.dependencies[name], version);
   }
-  return { sbom, weak };
+  return sbom;
 }
 
-export function reviewInstall(slot) {
+export function reviewInstall(slot, pkg, licenseBytes) {
+  const base = join(slot, 'node_modules', pkg.name);
+  const manifest = JSON.parse(readFileSync(join(base, 'package.json')));
+  assert.equal(manifest.name, pkg.name);
+  assert.equal(manifest.version, candidate);
+  assert.equal(manifest.private, true);
+  assert.equal(manifest.license, pkg.license);
+  assert.deepEqual(manifest.bin, pkg.bin);
+  assert(readFileSync(join(base, 'LICENSE')).equals(licenseBytes), 'Installed project license differs');
+  assert.equal(sha256(licenseBytes), apacheLicense, 'Review changes to the Apache-2.0 license text');
   for (const [name, [version, license, notice, digest]] of Object.entries(runtime)) {
-    const dir = join(slot, 'node_modules', 'agentlens', 'node_modules', name);
+    const dir = join(base, 'node_modules', name);
     const installed = JSON.parse(readFileSync(join(dir, 'package.json')));
     assert.equal(installed.version, version);
     assert.equal(installed.license, license);
