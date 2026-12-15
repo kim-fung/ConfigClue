@@ -11,10 +11,11 @@ tool.
 
 ## What was actually compared
 
-- **Observed:** [local AgentLens replay](replay.mjs), Windows, Node 24.22.3,
-  alpha working build, not a released package. SHA-256 of sorted CLI module
-  names and bytes, each NUL-terminated, as printed by the replay:
-  `4a95c54cc1133734070cc5242fee7c1ffcbc2e68c5b517b938cb56a23f5f18d2`.
+- **Observed 2026-12-14:** [local AgentLens replay](replay.mjs), Windows,
+  Node 24.22.3, revision `710d60ac0d5aca0224e04698069b4db53cff4bb6`.
+  All 14 local CLI modules matched the TypeScript output for that revision.
+  SHA-256 of sorted CLI module names and bytes, each NUL-terminated:
+  `0ac37ce196806ce906945a4fd2d672ec10f65dc07f9d0fb99cff85bd42f5384c`.
   16 baseline `compare` reports, two target variants and two F01 `explain`
   reports. Review the individual contributions, not just the summary count.
   The child process had a fresh environment and synthetic home, Node read
@@ -41,19 +42,25 @@ tool.
 
 ## What changed on replay
 
-The first exploratory run caught two incorrect Codex decisions and an MCP
-inventory limitation. That earlier working build was not pinned. The table
-below separates those observations from the **2026-12-14 guarded rerun** of
-all 20 reports on the integrated local build identified above. The three
-cases below used unchanged inputs. The earlier run used the same synthetic
-homes and API guard; the recorded replay also restricted Node filesystem
-permissions. The main matrix describes **only the rerun**.
+**F11 now distinguishes disabled from absent.** In `710d60a` the MCP summary
+retains each disabled declaration's source ID and reports `inactive.disabled: 1`
+and `count: 0` per provider. Its difference is `observed; no eligible candidates`.
+The F01 control has no MCP declarations: empty source lists, zero disabled,
+the same zero candidate counts, but `not observed`. A count alone still
+doesn't answer whether the file was found.
 
-| Case | Earlier working build | Guarded rerun |
-| --- | --- | --- |
-| F06 | Both copies disabled; the project selector overrode the user's path exception. | `user/disabled` and `project/candidate`. The final user path rule restores only the repo copy; the project selector no longer cancels it. A candidate is not necessarily invoked. |
-| F09 | Project model displaced the user model; project instructions and an MCP candidate remained despite explicit distrust. | `projectTrust: untrusted`. Only the user model and 14 bytes of global Codex instructions remain on the Codex side; no project MCP entry. This tests an exact synthetic root key, not aliases or all CWD lookups. |
-| F11 | Both declarations were merely candidates. | Both `entries` now say `disabled`, runtime unknown. The `comparison` MCP row still says `not observed`, count 0 on both sides: disabled entries are filtered out. That summary **cannot distinguish disabled from absent**. |
+The first exploratory build was unpinned. The previous guarded build had
+module digest `4a95c54cc1133734070cc5242fee7c1ffcbc2e68c5b517b938cb56a23f5f18d2`.
+Both guarded replays used the same synthetic corpus and restrictions. The
+AgentLens column in the main matrix describes only the final 20 reports.
+
+| Case | Exploratory build | Previous guarded build | Final guarded replay (`710d60a`) |
+| --- | --- | --- | --- |
+| F01 | Both Claude declarations visible in `explain`. | Model summary retained only the selected source. | Both source IDs retained, one eligible model and `inactive.shadowed: 1` for Claude. |
+| F05 | Two candidates per provider. | Two candidates per provider. | Claude user candidate, project copy shadowed; both Codex copies remain candidates. This does not prove invocation. |
+| F06 | Project selector disabled both copies despite the user's path exception. | User copy disabled, repo candidate. | Same: `user/disabled` and `project/candidate`. The user path rule restores only the repo copy. |
+| F09 | Project model, instructions and MCP candidate remained despite explicit distrust. | Only user model and global guidance remained on the Codex side. | Same: `projectTrust: untrusted`, 14 bytes of global Codex instructions, no project MCP entry. This tests an exact synthetic root key, not aliases or all CWD lookups. |
+| F11 | Both declarations were candidates. | Both entries disabled, but the summary discarded their sources and said `not observed`. | Both entries disabled, both sources retained in the summary, no eligible candidates. |
 
 F11's per-entry reasons report a disable declaration, not which higher policy
 or approval might apply. They do not distinguish Claude's project rejection
@@ -85,17 +92,17 @@ not a negative feature claim. In D, `present` or `missing` refers only to
 
 | Case | AgentLens observed | A: agentfile | B: AgentDoctor | C: Agent Lint | D: agentlint |
 | --- | --- | --- | --- | --- | --- |
-| F01 model and switch | Both Claude declarations at 2:3, local selected; Codex 1:1, trust unknown. Instruction sources 2 vs 1; manual-only vs candidate skill. | Reads both JSON files, but `REPORTED_SETTINGS_KEYS` omits `model`. Recognizes manual-only and generic skill roots. | AD012 groups both `outline` names; AD014 notices local file. | Validates local JSON and project TOML; paired model trace ? | Present; short-file warning. |
+| F01 model and switch | Both Claude declarations at 2:3 retained in the summary's source list, local selected; Codex 1:1, trust unknown. Instruction sources 2 vs 1; manual-only vs candidate skill. | Reads both JSON files, but `REPORTED_SETTINGS_KEYS` omits `model`. Recognizes manual-only and generic skill roots. | AD012 groups both `outline` names; AD014 notices local file. | Validates local JSON and project TOML; paired model trace ? | Present; short-file warning. |
 | F02 launch vs target | 3 Claude launch inputs plus a candidate only with target; Codex 2 selected docs in both runs, nearer model selected. | Hierarchical regular and local docs; `context` is path-oriented. | Root docs match `detect_agent_file`; nested paths differ from those keys. | Recursive selection chooses app override; also evaluates subdirectory chains. | Present, independent of target. |
 | F03 import limit | Root plus 4 imports; partial, AL1004. | Ignores inline and fenced examples; checks relative imports. Depth limit ? | Root Claude file classified; hops ? | Four-hop boundary ? | Missing. |
 | F04 fallback | Claude regular candidate, Codex override selected. | `discoverAgentsMd` looks for regular name. | Canonical root exists. | Root override activates Codex selection and wins. | Present; shim check fails despite possible Claude fallback. |
-| F05 collisions | Two candidates per provider; duplicate notices, not a Claude dispatch decision. | Both repo skill directories recognized, not the sibling home in the scan. | AD012 groups same-name repo copies. | Both repo skill roots checked. | Missing. |
+| F05 collisions | Claude personal candidate shadows project copy; Codex retains both candidates. Duplicate notices plus AL3202. | Both repo skill directories recognized, not the sibling home in the scan. | AD012 groups same-name repo copies. | Both repo skill roots checked. | Missing. |
 | F06 selector order | Home copy disabled, repo candidate. | Repo `.agents` skill classed generic; selector order ? | Repo skill fact and config path; selector result ? | Repo metadata checks; user-rule order ? | Missing. |
 | F07 cap | Global 13 separate; project 4, 1 truncated, 0 excluded. | Regular nested documents discovered; exact cut ? | Root doc present; byte cut ? | Cumulative budget branch reports app at 4/5 used and sub at 5/5. | Present; measures lines. |
 | F08 blank override | Global regular selected; project regular **unknown**, less precise than pinned loader. | Regular document discovered. | Root regular counts. | Project selection takes override before content check. | Present; measures regular. |
 | F09 distrust | Explicitly untrusted; user model and global instructions, no project MCP. | Regular file discovered; user trust ? | Root doc and config path detected. | Repo-local config checker sees TOML; actual trust ? | Present. |
 | F10 hook sources | Two candidate maps each. Not handler or execution counts. | Shared and local hook groups parsed. | Shared settings classified as hooks, local as local settings; `.codex/hooks.json` is not a `.codex/hooks/` child. | Claude shared and local hook schemas checked. | Missing. |
-| F11 MCP | Both declarations disabled in entries; no connectivity claim. | Wrapped project MCP definition recognized. | Both MCP config paths classified. | MCP validation dispatched; rejection vs disablement ? | Missing. |
+| F11 MCP | `observed; no eligible candidates`: one disabled source and zero candidates per provider. Runtime unknown. | Wrapped project MCP definition recognized. | Both MCP config paths classified. | MCP validation dispatched; rejection vs disablement ? | Missing. |
 | F12 mixed strategy | Model shadow/selection only; no permission verdict. | Reads project allow; settings collector excludes user file. | Shared file classified; rule precedence ? | User vs project outcome ? | Missing. |
 | F13 bad JSON + TOML | Two AL1001s; model contributions unknown, coverage partial. | Invalid local JSON reaches AGF003. | AD014 is about location, not parse success. | `SettingsLocalInvalid` and `CodexTomlInvalid` branches. | Present. |
 | F14 description | Claude candidate; Codex invalid, AL3101. | Missing description becomes empty in skill discovery. | AD011 for both; guidance, not proof of rejection by Claude. | Both frontmatter checks require nonempty description. | Missing. |
