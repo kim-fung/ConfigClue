@@ -120,10 +120,48 @@ as a runtime emulator. If an equivalent pinned workflow yields the same
 two-source trace and provider delta with comparable effort, drop the
 differentiation claim.
 
+## Execution decision and reproducible checks
+
+**Rechecked 2026-12-14. No external execution.** On the Windows evaluation
+host, executable discovery found no Docker, Podman or nerdctl launcher, no
+Cargo toolchain and no local launchers for these four tools. A matching
+executable name would not have established a reviewed build. The CLI
+manifests below identify entry points or direct dependencies, **not** a
+reviewed dependency closure. The AgentLens Node guard is not containment
+for third-party code, native executables or build scripts. Neither an empty
+home nor an offline package-manager flag closes that gap.
+
+Here is a second check independent of any scanner. Count the indicated keys
+in each of the 16 `files` maps in [cases.json](cases.json), **not** the
+derived A/B variants. SHA-256 of the UTF-8, LF manifest:
+`e491c7d5ee9094fd4e67e5ba969f12fa1833dea3be8542d58728a2c8bd0cae1a`.
+These are **observed input counts**. The final column gives falsifiable
+predictions from the [pinned sources](#pinned-evidence), not pass rates.
+
+| Manifest | Recount from inputs | Smallest useful challenge to the prediction |
+| --- | --- | --- |
+| [A: agentfile CLI 2.10.0](https://github.com/dennishavermans/agentfile/blob/4fea947a7939f54f07704569ea972377c9045870/packages/cli/package.json) | 3/16 include both `repo/.claude/settings.json` and `repo/.claude/settings.local.json`: F01, F10, F13. | Check F01 for a model-specific trace naming both values and why one lost, not merely two source files. F10 controls for successful hook discovery; F13 for a broken local file. |
+| [B: AgentDoctor CLI](https://github.com/youssefsz/agentdoctor/blob/a8c3a365c0ea3272eca87f917db0d88cb0e78d5e/crates/agentdoctor-cli/Cargo.toml) | 3/16 pair `outline/SKILL.md` under both repository skill roots: F01, F05, F14. | Check AD012 grouping across directories separately from AD011 in F14. A duplicate-name suggestion is not evidence of cross-provider shadowing. |
+| [C: Agent Lint 4.0.9](https://github.com/zhupanov/agent-lint/blob/1e28b956579226d09ee4950a48963c33a2152050/Cargo.toml) | 11/16 include root `.codex/config.toml` or `AGENTS.override.md`; F03, F05, F12, F14 and F16 have neither. | In F07, verify both affected documents and ancestor-chain evidence, not just a size warning. In F15, check configured fallback order before inferring any omission. |
+| [D: agentlint CLI 2.3.0](https://github.com/agentlint/agentlint/blob/f922222108dbc0bf7bc11b63f25097f7219eb86d/packages/cli/package.json) | 7/16 have `repo/AGENTS.md`: F01, F02, F04, F07, F08, F09, F13. | Contrast F04's canonical file with F15's usable fallback. Check `agents-md-exists` separately from the shim and short-file rules. |
+
+To replace a prediction, first review the exact revision, locked dependencies,
+build chain and selected command. Require a disposable offline environment
+with no host mounts, credentials or sockets, read-only case trees, writable
+scratch only, and enforced denial of child processes, package managers,
+hooks and configuration execution. Verify isolation with inert controls.
+Use the read-only workflows above against identical fresh trees and record
+revision, artifact digest, platform, arguments, root/CWD, exit status and
+sanitized per-case evidence. Stop on an unexpected access or execution
+attempt. A missing prerequisite, incompatible scope or failed invocation
+is **untested**, not a feature failure. No reranking is justified yet.
+
 ## No-contact usability protocol
 
-**Not run.** No participants, recruitment, telemetry, signups, outreach or
-retention data. Both thresholds remain unmeasured. This protocol is for a
+**Human protocol not run.** The separate [agent-proxy exercise](proxy-study.md)
+measures report reading, not human performance. No human participants,
+recruitment, telemetry, signups, outreach or retention data. Both human
+thresholds remain unmeasured. This protocol is for a
 future separately authorized local study, not permission to start one.
 
 1. Use ten independent, consenting developers, anonymous local slots only.

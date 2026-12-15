@@ -172,3 +172,22 @@ clarifies where the guide is incomplete:
 plugin and profile state, linked worktrees, runtime approvals, conflicting
 transports, symlinks and multi-environment discovery. Label unsupported cases
 unknown rather than turning a documentation gap into a precedence rule.
+
+## Version cross-check, 2026-12-14
+
+No local `claude` or `codex` executable or command shim was found by the
+Windows command lookup. No approved isolated, account-free vendor harness
+was available. **Neither CLI, nor any upstream test, was run.** The following
+additional primary-source checks concern selected behaviors only:
+
+| Case | Versioned evidence read | Agreement and remaining uncertainty |
+| --- | --- | --- |
+| F04 | Anthropic's [2.1.277 release notes](https://github.com/anthropics/claude-code/blob/v2.1.277/CHANGELOG.md) record the introduction of the fallback; [2.1.347 changelog](https://github.com/anthropics/claude-code/blob/v2.1.347/CHANGELOG.md) anchors this review. | The conditional regular-file candidate fits the documented fallback. Release notes cannot attest that the built-in plugin loaded, or that the model followed it. |
+| F06 | OpenAI's [0.177.4 skill tests](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/config/src/skills_config_tests.rs), `later_path_rule_reenables_one_skill_disabled_by_name` and its reverse-order counterpart. | The name disable followed by one path exception leaves one copy disabled, consistent with the [guarded observation](comparison.md#what-changed-on-replay). Separate session flags could change the outcome. |
+| F07, F08 | OpenAI's [0.177.4 instruction tests](https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/core/src/agents_md_tests.rs), `total_byte_limit_truncates_later_project_docs`, `merges_existing_instructions_with_agents_md` and `zero_byte_limit_disables_docs`. | The 4 + 1 + 0 project-byte result, with global separate, fits those budget checks. They do not resolve the blank-override edge: F08 remains less precise than the pinned loader. |
+
+These checks strengthen attribution, not empirical vendor parity. A future
+parity run needs an independently isolated version-matched native **data**
+export or a documented offline introspection mode that cannot run project
+extensions. Compare source membership, order, contributing bytes and explicit
+exclusions, not generated prose. Without those conditions, leave parity open.
