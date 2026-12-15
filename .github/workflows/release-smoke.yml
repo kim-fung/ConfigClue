@@ -20,7 +20,7 @@ jobs:
   smoke:
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      github.repository == 'kimttfung/agentlens' &&
+      github.repository_id == '1497025641' &&
       github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner &&

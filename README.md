@@ -44,7 +44,7 @@ above the shadowed `sonnet` declaration, both at line 2, column 3.
 Filter findings by provider and severity, follow the source trace and
 compare startup and on-demand bytes. No browser opens automatically.
 For a reproducible preview and capture, see the
-[local release and preview instructions](https://github.com/kimttfung/agentlens/blob/main/docs/release/staging.md).
+[local release and preview instructions](https://github.com/kimttfung/configclue/blob/main/docs/release/staging.md).
 
 To install the actual executable, run `npm pack` in this checkout. In a
 separate local npm project, substitute the absolute path to the resulting
@@ -183,10 +183,10 @@ files receive artifact URIs. Private-path results remain in the log without
 a fabricated location and may not appear in a code-scanning UI. No upload
 or network call is performed.
 
-**Online source docs:** [compatibility and exclusions](https://github.com/kimttfung/agentlens/blob/main/docs/compatibility.md),
-[architecture](https://github.com/kimttfung/agentlens/blob/main/docs/architecture.md),
-[acceptance gates](https://github.com/kimttfung/agentlens/blob/main/docs/acceptance.md)
-and [contributing](https://github.com/kimttfung/agentlens/blob/main/CONTRIBUTING.md).
+**Online source docs:** [compatibility and exclusions](https://github.com/kimttfung/configclue/blob/main/docs/compatibility.md),
+[architecture](https://github.com/kimttfung/configclue/blob/main/docs/architecture.md),
+[acceptance gates](https://github.com/kimttfung/configclue/blob/main/docs/acceptance.md)
+and [contributing](https://github.com/kimttfung/configclue/blob/main/CONTRIBUTING.md).
 
 Automatic edits and previews, hosted services, additional providers and
 registry publication are outside this release candidate.

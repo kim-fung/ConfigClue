@@ -9,7 +9,7 @@ name, license and owner authorization remain [release blockers](../release/contr
 
 ## Tested bytes and scope
 
-- [Source 963e227](https://github.com/kimttfung/agentlens/commit/963e227c4b74b324adf63cf908aed2afcb8df87e),
+- [Source 963e227](https://github.com/kimttfung/configclue/commit/963e227c4b74b324adf63cf908aed2afcb8df87e),
   230,367 bytes, 304 archive entries. Repeated downloads matched the separate
   SHA-256 `d99dc4f55df963ea06fd7870f547b611faa4b43ca6c7dc63e03ed53b82030a5f`.
 - Archive integrity `sha512-wJqZTuVoDkyMYmMoSjfhTsINpHy5gvLbXiJnncO7zovlnnGSvNYWFhQQGyJm1/TVCD9qRqWUQ8ba7k/u93guQA==`.
@@ -18,7 +18,7 @@ name, license and owner authorization remain [release blockers](../release/contr
   tarball and `--links --rc --browser`. Synthetic homes and inputs only.
   The [previous alpha record](staging.md) and its archive are separate.
 
-The [CI job](https://github.com/kimttfung/agentlens/actions/runs/49434623448)
+The [CI job](https://github.com/kimttfung/configclue/actions/runs/49434623448)
 at this revision passed types, lint, 29 regressions, two preview-server tests
 and **42/42 Linux installed groups**. Its native repack (`f727910c`) included the
 FIFO test, not browser testing. The advisory check reported zero at run time.
@@ -38,7 +38,7 @@ These runs supersede the `4c88b5b` pre-handoff evidence.
 | AC08 | Pass | Home opt-in only. Traversal refused. Junction and oversized input skipped before open. 512 KiB inclusive, 40 x 500 KiB under 20 MiB, 1,000-file/entry bounds, four Claude hops; no Codex expansion. |
 | AC09 | Pass | Input snapshots unchanged. Refused existing output until explicit overwrite; protected inputs, linked parents and non-regular destinations. |
 | AC10 | Pass | Ajv 8.20 validated all five command samples against the shipped report schema. Stable ordering, empty 0, strict empty/partial 2, warning 1, invalid usage 2. |
-| AC11 | Pass | [9/9 smoke jobs](https://github.com/kimttfung/agentlens/actions/runs/49434651150) ran npm tests and package checks: Linux, macOS and Windows x Node 22, 24, 26. Native repacks, not identical archives. |
+| AC11 | Pass | [9/9 smoke jobs](https://github.com/kimttfung/configclue/actions/runs/49434651150) ran npm tests and package checks: Linux, macOS and Windows x Node 22, 24, 26. Native repacks, not identical archives. |
 | AC12 | Pass | Index and 11 linked downloads returned HTTP 200, including full and share HTML. No remote sharing service. |
 | AC13 | Pass | Followed shipped offline npm install, demo, 13 project/CI commands and removal. README, security and three schemas matched the pin; five online doc links returned 200. |
 | AC14 | Partial | [Agent study](../research/proxy-study.md): 10/10 alpha pairs attributed correctly; two later compact-output readers identified the changed file. No human trial. Four [competitor reviews](../research/comparison.md) were static, not runtime comparisons. |

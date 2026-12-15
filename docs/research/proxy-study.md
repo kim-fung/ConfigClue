@@ -19,7 +19,7 @@ and its 5/10 retention threshold remain separate and untested.
 
 ## Procedure
 
-1. Use the [1dea79f alpha](https://github.com/kimttfung/agentlens/commit/1dea79fe29f30e2297b838a6566540e9074ffb3e)
+1. Use the [1dea79f alpha](https://github.com/kimttfung/configclue/commit/1dea79fe29f30e2297b838a6566540e9074ffb3e)
    CLI modules in the `78a003f` checkout, Windows, Node 24.22.3. The sorted
    module digest before and after capture matched the [guarded comparison](comparison.md#what-was-actually-compared):
    `0ac37ce196806ce906945a4fd2d672ec10f65dc07f9d0fb99cff85bd42f5384c`.
