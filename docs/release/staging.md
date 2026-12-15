@@ -8,7 +8,7 @@ An absent result is a release risk, not a pass.
 ![Installed demo: Claude's local opus overrides shared sonnet at line 2, column 3 of each file. Runtime selection is unknown.](demo.svg)
 
 This excerpt comes from `agentlens demo --verbose` at 80 columns, installed
-from the [pinned source](https://github.com/kimttfung/agentlens/commit/4c88b5b43e22ad9d1f17b5973938776e46631b83).
+from the [pinned source](https://github.com/kimttfung/configclue/commit/4c88b5b43e22ad9d1f17b5973938776e46631b83).
 The synthetic scenario has nine sources and two findings. The local
 `.claude/settings.local.json` selects `opus` over `sonnet` in
 `.claude/settings.json` among inspected files only. Use the live stage's

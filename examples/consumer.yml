@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: kimttfung/agentlens
+          repository: kimttfung/configclue
           ref: 4c88b5b43e22ad9d1f17b5973938776e46631b83
           path: inspector
           persist-credentials: false
