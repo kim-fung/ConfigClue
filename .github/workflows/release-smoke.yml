@@ -59,6 +59,13 @@ jobs:
         run: |
           node tools/staging/check.mjs | tee "$RUNNER_TEMP/reference.json"
           node -p '"payload=" + require(process.env.RUNNER_TEMP + "/reference.json").payloadSha256' >> "$GITHUB_OUTPUT"
+      - name: Check public npm metadata (informational only)
+        if: github.event.repository.visibility == 'public'
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          node --test tools/release/npm-signal.test.mjs
+          node tools/release/npm-signal.mjs
 
   smoke:
     needs: reference

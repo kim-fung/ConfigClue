@@ -31,6 +31,21 @@ The lock inventory is checked against the installed bundle; it is **not**
 signed provenance. Preserve the original verified bytes: line endings,
 compiler and npm versions may affect cross-host reproducibility.
 
+### Public name check is not authorization
+
+Only the owner-gated release-smoke **reference** job on a public run makes
+the anonymous, read-only npm metadata check. It validates `npm/latest` as a
+control before checking `configclue`. A normal 404 means no public record
+was observed, not that the name is available or cleared. A matching 200
+means a record exists; verify rights separately. Other responses, redirects,
+timeouts and malformed data produce a warning, not a failed offline package
+check. The scanner and normal CI do not perform this lookup.
+
+Only the owner can confirm personal publishing authority, 2FA and working
+account recovery. Record the decision, not account details, credentials or
+recovery material. This check neither initializes a package nor authorizes
+registry staging or publication.
+
 ### Local staging is not npm staging
 
 `node tools/staging/check.mjs --stage` retains a **local** bundle. It has
