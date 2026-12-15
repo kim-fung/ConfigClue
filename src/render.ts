@@ -1,5 +1,6 @@
 import type { Report } from "./report.js";
 import type { Location } from "./ir.js";
+import type { Options } from "./options.js";
 
 export function wrap(text: string, width: number) {
   const lines: string[] = [];
@@ -14,7 +15,7 @@ export function wrap(text: string, width: number) {
   }
   return lines.join("\n");
 }
-export function render(report: Report, verbose: boolean, width: number) {
+export function render(report: Report, verbose: boolean, width: number, followUp?: Options["followUp"]) {
   const lines = [`ConfigClue ${report.tool.version} | ${report.command}`];
   if (report.command === "rules") {
     for (const r of report.rules) {
@@ -72,21 +73,40 @@ export function render(report: Report, verbose: boolean, width: number) {
       lines.push(e.docs);
     }
     const shown = detail ? findings : findings.slice(0, report.command === "audit" ? 3 : 1);
-    for (const f of shown) {
+    for (const [index, f] of shown.entries()) {
       const state = f.suppressed ? " [suppressed]" : f.isNew === undefined ? "" : f.isNew ? " [new]" : " [existing]";
       lines.push("", `${f.id} ${f.severity} (${f.confidence})${state}: ${f.title}`, ...f.locations.map(where), `Why: ${f.why}`,
-        `Next: ${f.remediation}`, `Explain: ${report.tool.name} explain ${f.fingerprint}`);
-      if (detail) lines.push(`Impact: ${f.impact}`, `Confirm: ${f.confirmation}`, ...f.docs);
+        `Next: ${f.remediation}`);
+      if (report.command === "audit" || report.command === "compare") {
+        if (index === 0) {
+          lines.push("Use the same working directory and original launcher.",
+            "From source, replace configclue with node dist/cli.js.");
+          if (followUp?.auditPath) lines.push("Pass the original audit path as --cwd.");
+          if (followUp?.repeat.length) lines.push(`Reuse: ${followUp.repeat.join(", ")}.`);
+        }
+        lines.push(`  ${report.tool.name} explain ${f.fingerprint}`);
+      } else if (report.command === "explain") lines.push(`Fingerprint: ${f.fingerprint}`);
+      if (detail) {
+        lines.push(`Impact: ${f.impact}`);
+        if (report.command !== "demo" || f.id !== "AL2001") lines.push(`Confirm: ${f.confirmation}`);
+        lines.push(...f.docs);
+      }
       if (detail && f.binding === "scan-only") lines.push("Scan-only identity: cannot be waived or matched to a baseline.");
     }
-    if (shown.length < findings.length) lines.push(`${findings.length - shown.length} more findings. Use --verbose.`);
+    const omitted = findings.length - shown.length;
+    if (omitted) {
+      const hint = report.command === "demo" ? "Use the same launcher with demo --verbose." : "Use --verbose.";
+      lines.push(`${omitted} more finding${omitted === 1 ? "" : "s"}. ${hint}`);
+    }
     if (detail) {
       lines.push("", "Sources", ...report.sources.map(s => `${s.id} ${s.agent} ${s.scope} ${s.path} (${s.state})`));
       lines.push("", ...report.coverage.assumptions, "Not inspected:", ...report.coverage.notInspected);
     } else {
       lines.push("", report.scenario.projectTrust === "untrusted" ? "Codex project excluded: untrusted. Policy and session overrides unknown." :
-        "Assumes trust. Policy and session overrides not inspected.",
-        report.scenario.includeUser ? "Use --verbose for the full trace." : "User files excluded. Use --verbose for the full trace.");
+        "Assumes trust. Policy and session overrides not inspected.");
+      if (report.command !== "demo") {
+        lines.push(report.scenario.includeUser ? "Use --verbose for the full trace." : "User files excluded. Use --verbose for the full trace.");
+      }
     }
   }
   return wrap(lines.join("\n"), width);
