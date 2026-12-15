@@ -1,6 +1,6 @@
-# ADR 001: Keep the release candidate read-only and evidence-bound
+# ADR 001: Keep ConfigClue read-only and evidence-bound
 
-**Accepted, 2026-12-14.** Applies to 0.2.0-rc.1.
+**Accepted, 2026-12-14.** Applies to the 0.2.0 release candidates.
 
 ## Decision
 
@@ -28,6 +28,7 @@ than silently inferring it from the closest existing adapter.
 ## Consequences
 
 This candidate can show why inputs differ, not repair them, prove model
-behavior, or certify two providers as equivalent. The public source is not
-a published npm package or an approved license. See the
+behavior, or certify two providers as equivalent. The public source is
+[Apache-2.0 licensed](../../LICENSE); the npm package remains private
+and unpublished. See the
 [compatibility manifest](../compatibility.md) and [architecture](../architecture.md).

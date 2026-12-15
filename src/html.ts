@@ -54,11 +54,11 @@ function page(title: string, body: string, share: boolean) {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; style-src ${digest(css)}; script-src ${script}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · AgentLens</title>
+<title>${title} · ConfigClue</title>
 <style>${css}</style>
 </head><body>
 <a href="#main" class="skip">Skip to report</a>
-<header class="mast"><div class="wrap row"><div class="brand">AgentLens</div>${nav}
+<header class="mast"><div class="wrap row"><div class="brand">ConfigClue</div>${nav}
 <span class="label">${share ? "Share summary" : "Offline report"}</span></div></header>
 <main class="wrap${share ? " share" : ""}" id="main" tabindex="-1">${body}</main>
 ${share ? "" : `<script>${filters}</script>`}

@@ -1,15 +1,22 @@
 {
-  "name": "agentlens",
-  "version": "0.2.0-rc.1",
+  "name": "configclue",
+  "version": "0.2.0-rc.2",
   "private": true,
   "description": "Offline configuration provenance inspector for Claude Code and Codex",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kimttfung/ConfigClue.git"
+  },
+  "homepage": "https://github.com/kimttfung/ConfigClue#readme",
+  "bugs": { "url": "https://github.com/kimttfung/ConfigClue/issues" },
   "type": "module",
   "engines": { "node": ">=22" },
-  "bin": { "agentlens": "dist/cli.js" },
+  "bin": { "configclue": "dist/cli.js" },
   "files": [
     "dist/*.js",
     "schemas/*.json",
+    "LICENSE",
     "SECURITY.md",
     "docs/branding/configclue.svg",
     "demo/.claude/settings.json",

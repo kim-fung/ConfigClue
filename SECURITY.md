@@ -1,6 +1,6 @@
-# Security and privacy
+# ConfigClue security and privacy
 
-AgentLens is an unpublished release candidate for **static inspection of a stable local
+ConfigClue is an unpublished release candidate for **static inspection of a stable local
 checkout**. It never invokes an agent, samples a model, launches a command,
 loads discovered code, contacts an MCP server, resolves a remote schema or
 uses Git. Hooks, imports and server declarations are data. Build and package
@@ -50,6 +50,9 @@ use `--ci --strict-coverage --fail-on error` for an explicit threshold
 without waivers or personal scope. Scan-only findings are not eligible for
 suppression or baseline reuse. SARIF omits personal locations and never
 uploads itself. External upload tools may independently add source hashes.
+RC1 baseline files must satisfy the same v1 constraints, including provider
+coverage and the exclusion of scan-only fingerprints. Reading an old baseline
+does not rewrite it or authorize additional discovery.
 
 ## Write boundary and limitations
 

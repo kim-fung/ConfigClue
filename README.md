@@ -20,14 +20,14 @@ different instructions from Claude Code?** ConfigClue traces a setting to
 its source files and compares the two CLIs for the same launch directory.
 It works offline, without telemetry or launching either agent.
 
-**Unpublished 0.2.0-rc.1** still uses the legacy `agentlens` executable
-shown below. The package is private and unlicensed pending owner approval.
-No account or cloud service is required.
+**ConfigClue 0.2.0-rc.2 is available from source only.** The package
+and executable are both named `configclue`. The npm package remains
+private and unpublished. No account or cloud service is required.
 
 ## Try it locally
 
-**Do not use `npx agentlens` or `npm install agentlens`.** The npm registry
-name belongs to an unrelated package. Use the checkout or local archive below.
+**Use the checkout or local archive below, not a registry install.**
+The former npm name `agentlens` belongs to an unrelated package.
 
 Use Node.js 22 or later and npm in a trusted checkout. Building requires
 the pinned dependencies; scanning and the installed demo need no network.
@@ -44,20 +44,20 @@ above the shadowed `sonnet` declaration, both at line 2, column 3.
 Filter findings by provider and severity, follow the source trace and
 compare startup and on-demand bytes. No browser opens automatically.
 For a reproducible preview and capture, see the
-[local release and preview instructions](https://github.com/kimttfung/configclue/blob/main/docs/release/staging.md).
+[local release and preview instructions](https://github.com/kimttfung/ConfigClue/blob/main/docs/release/staging.md).
 
 To install the actual executable, run `npm pack` in this checkout. In a
 separate local npm project, substitute the absolute path to the resulting
 archive (use native paths in PowerShell):
 
 ```sh
-npm install --offline --ignore-scripts --no-audit --no-fund --no-save /path/to/agentlens-0.2.0-rc.1.tgz
-npm exec --offline -- agentlens demo
+npm install --offline --ignore-scripts --no-audit --no-fund --no-save /path/to/configclue-0.2.0-rc.2.tgz
+npm exec --offline -- configclue demo
 ```
 
 All runtime parsers are bundled. The examples below assume your installed
-`agentlens` bin is on `PATH`; otherwise prefix it with `npm exec --offline --`
-from the installation project. Remove with `npm uninstall --offline --ignore-scripts agentlens`.
+`configclue` bin is on `PATH`; otherwise prefix it with `npm exec --offline --`
+from the installation project. Remove with `npm uninstall --offline --ignore-scripts configclue`.
 
 The packaged demo has two intentional model declarations. Its Claude
 `.claude/settings.json:2:3` sets `sonnet`; `.claude/settings.local.json:2:3`
@@ -69,16 +69,16 @@ run `node dist/cli.js explain setting:model --agent claude --cwd demo`.
 ## Trace a project
 
 ```sh
-agentlens audit
-agentlens explain setting:model --agent claude
-agentlens explain AL2001 --agent claude
-agentlens explain source:.claude/settings.json --agent claude
-agentlens compare --agents claude,codex --cwd packages/api
-agentlens compare --agents claude,codex --cwd packages/api --target src/index.ts --verbose
-agentlens rules AL2101
-agentlens audit --format json --out report.json
-agentlens audit --format html --out report.html
-agentlens audit --format html --share --out summary.html
+configclue audit
+configclue explain setting:model --agent claude
+configclue explain AL2001 --agent claude
+configclue explain source:.claude/settings.json --agent claude
+configclue compare --agents claude,codex --cwd packages/api
+configclue compare --agents claude,codex --cwd packages/api --target src/index.ts --verbose
+configclue rules AL2101
+configclue audit --format json --out report.json
+configclue audit --format html --out report.html
+configclue audit --format html --share --out summary.html
 ```
 
 - **Audit** accepts a directory or `--cwd`, not both. By default the report
@@ -163,9 +163,9 @@ are counted and ignored. `--ci` rejects suppressions and personal scope.
 Review policy changes separately; an untrusted policy can change the gate.
 
 ```sh
-agentlens audit --format baseline --out base.json --fail-on none
-agentlens audit --ci --baseline base.json --fail-on warning
-agentlens audit --ci --format sarif --out findings.sarif
+configclue audit --format baseline --out base.json --fail-on none
+configclue audit --ci --baseline base.json --fail-on warning
+configclue audit --ci --format sarif --out findings.sarif
 ```
 
 Baseline and SARIF are repository-only `audit` modes, without
@@ -183,10 +183,24 @@ files receive artifact URIs. Private-path results remain in the log without
 a fabricated location and may not appear in a code-scanning UI. No upload
 or network call is performed.
 
-**Online source docs:** [compatibility and exclusions](https://github.com/kimttfung/configclue/blob/main/docs/compatibility.md),
-[architecture](https://github.com/kimttfung/configclue/blob/main/docs/architecture.md),
-[acceptance gates](https://github.com/kimttfung/configclue/blob/main/docs/acceptance.md)
-and [contributing](https://github.com/kimttfung/configclue/blob/main/CONTRIBUTING.md).
+## Upgrading from RC1
+
+Replace the old executable name with `configclue` in scripts. The CLI
+keeps `AL` rule IDs and eligible finding fingerprints. Existing complete
+RC1 `agentlens-baseline` v1 files still work; new files use
+`configclue-baseline`. Reports are not baseline inputs. JSON `tool.name`
+and the SARIF driver are now `configclue`. Update SARIF consumers to use
+`partialFingerprints["configclue/v1"]`.
+
+**Online source docs:** [compatibility and exclusions](https://github.com/kimttfung/ConfigClue/blob/main/docs/compatibility.md),
+[architecture](https://github.com/kimttfung/ConfigClue/blob/main/docs/architecture.md),
+[acceptance gates](https://github.com/kimttfung/ConfigClue/blob/main/docs/acceptance.md)
+and [contributing](https://github.com/kimttfung/ConfigClue/blob/main/CONTRIBUTING.md).
 
 Automatic edits and previews, hosted services, additional providers and
 registry publication are outside this release candidate.
+
+## License
+
+ConfigClue is licensed under the [Apache License 2.0](LICENSE).
+Bundled dependencies retain their own licenses.

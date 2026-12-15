@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { absolute, contains, SafeFS, Usage, workspace } from "./fs.js";
-import { agents, type Agent, type Command, type FailOn } from "./ir.js";
+import { agents, tool, type Agent, type Command, type FailOn } from "./ir.js";
 import { readBaseline, readPolicy } from "./policy.js";
 
 const string = { type: "string" } as const;
@@ -13,14 +13,14 @@ const options = {
   "strict-coverage": bool, config: string, verbose: bool, "no-color": bool, help: bool, version: bool,
   share: bool, baseline: string, ci: bool
 } as const;
-export const help = `AgentLens - offline configuration inspector
-Usage: agentlens <command> [options]
+export const help = `ConfigClue - offline configuration inspector
+Usage: ${tool.name} <command> [options]
 
-  audit [path]                 Inspect bounded project inputs
-  explain <selector>           Trace the matching evidence
-  compare --agents claude,codex
-  rules [ALid]                 Describe supported checks
-  demo                         Run the packaged scenario
+  ${tool.name} audit [path]          Inspect project inputs
+  ${tool.name} explain <selector>    Trace matching evidence
+  ${tool.name} compare --agents claude,codex
+  ${tool.name} rules [ALid]          Describe supported checks
+  ${tool.name} demo                  Run the packaged scenario
 
 Selectors: ALid, fingerprint, setting:<key>, source:<relative-path>
   --cwd <directory>            Launch directory instead of path

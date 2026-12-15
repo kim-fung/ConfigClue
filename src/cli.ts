@@ -25,7 +25,7 @@ function main() {
   if (options.out) fs.write(options.out, options.overwrite, data);
   else process.stdout.write(data);
   if (report.command !== "rules" && report.policy.coverageRegression) {
-    console.error("agentlens: coverage regressed from the baseline.");
+    console.error(`${tool.name}: coverage regressed from the baseline.`);
   }
   return report.exitCode;
 }
@@ -33,6 +33,6 @@ function main() {
 try {
   process.exitCode = main();
 } catch (error) {
-  console.error("agentlens:", error instanceof Usage ? error.message : "Inspection failed. Check local inputs and permissions.");
+  console.error(`${tool.name}:`, error instanceof Usage ? error.message : "Inspection failed. Check local inputs and permissions.");
   process.exitCode = 2;
 }

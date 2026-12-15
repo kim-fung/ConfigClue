@@ -1,12 +1,15 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "AgentLens repository audit baseline v1",
+  "title": "ConfigClue repository audit baseline v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "kind", "version", "coverage", "providers", "fingerprints"],
   "properties": {
     "schemaVersion": { "const": "1.0" },
-    "kind": { "const": "agentlens-baseline" },
+    "kind": {
+      "enum": ["configclue-baseline", "agentlens-baseline"],
+      "description": "ConfigClue writes configclue-baseline. The prior v1 identifier is accepted on input only."
+    },
     "version": { "const": 1 },
     "coverage": { "enum": ["none", "partial", "complete-for-declared-scope"] },
     "providers": { "type": "array", "uniqueItems": true, "items": { "enum": ["claude", "codex"] } },

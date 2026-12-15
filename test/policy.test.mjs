@@ -116,6 +116,26 @@ test("RC03 the baseline compares exact fingerprints separately from coverage sta
   assert.equal(applyPolicy([], {}, "none", saved).coverageRegression, true);
 });
 
+test("RC2 accepts only complete, strictly validated legacy v1 baselines and emits the new kind", () => {
+  const files = { ".claude/settings.local.json": "{" };
+  const report = audit(files);
+  const saved = createBaseline(report);
+  assert.equal(saved.kind, "configclue-baseline");
+  const legacy = { ...saved, kind: "agentlens-baseline" };
+  assert.ok(validBaseline(legacy));
+  assert.deepEqual(baseline(legacy), saved);
+  const gated = audit({ ...files, "old.json": JSON.stringify(legacy) }, "--baseline", "old.json");
+  assert.equal(gated.findings[0].id, "AL1001");
+  assert.equal(gated.findings[0].isNew, false);
+  assert.equal(gated.exitCode, 0);
+  assert.deepEqual(createBaseline(gated), saved);
+  for (const invalid of [report, { ...legacy, providers: undefined }, { ...legacy, version: 2 },
+    { ...legacy, fingerprints: ["AL1001-opaque-scan"] }, { ...legacy, extra: true }]) {
+    assert.equal(validBaseline(invalid), false);
+    assert.throws(() => baseline(invalid), Usage);
+  }
+});
+
 test("RC03/04 explicit thresholds, CLI precedence, new findings and loss of coverage drive separate exits", () => {
   const files = {
     ".claude/settings.json": '{"model":"sonnet"}',

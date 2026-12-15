@@ -1,7 +1,7 @@
-# Architecture: one offline inspection
+# ConfigClue architecture: one offline inspection
 
 The unit of work is a fresh local CLI scenario, not a reconstruction of a live
-conversation. AgentLens is a single Node ESM package. TypeScript checks the
+conversation. ConfigClue is a single Node ESM package. TypeScript checks the
 internal contracts; the public [report](../schemas/report-v1.json),
 [policy](../schemas/policy-v1.json) and [baseline](../schemas/baseline-v1.json)
 contracts use draft-07 JSON Schema, tested
@@ -80,7 +80,7 @@ but they cannot be suppressed or treated as known on the next run.
 A fixed-slot exception applies to that rule at that site, not to particular
 file contents. Review it when the declaration changes.
 
-The v1 baseline is a new contract for the RC, not a previous audit report.
+The v1 baseline is a separate contract, not a previous audit report.
 It stores a discriminator, versions, coverage rank, providers with actual
 project files, and at most 3,000 eligible fingerprints. A lower rank or
 lost provider gates independently of finding severity. It cannot detect
@@ -89,12 +89,21 @@ CI must keep scenario and trust inputs fixed. Policy exceptions expire
 after their last UTC date. Reports omit timestamps; an exception crossing
 its expiry date is an intentional change in output.
 
-Detailed JSON keeps `schemaVersion: "1.0"`. The bundled schema accepts the
-older alpha shape as well as optional RC fields and new status values.
-Consumers using the old closed schema must update before reading RC output.
-Alpha fingerprints are not compatible waiver or baseline identifiers.
+### RC2 identity boundary
 
-SARIF uses static catalog descriptions and `partialFingerprints["agentlens/v1"]`.
+ConfigClue uses `configclue` for the package, bin, JSON `tool.name` and
+SARIF driver. Detailed JSON keeps `schemaVersion: "1.0"`. The bundled
+schema also accepts archived v1 reports whose tool was `agentlens`.
+Consumers using the old closed schema must update before reading RC2 output.
+Reports are never ingested as baselines. The CLI normalizes the legacy
+`agentlens-baseline` kind to `configclue-baseline` in memory only after
+validating the exact v1 shape, providers, coverage and bounded fingerprint
+list. No file is converted in place. Rule IDs and eligible RC1 fingerprints
+are unchanged; alpha ordinal fingerprints are not compatible identifiers.
+
+SARIF uses static catalog descriptions and `partialFingerprints["configclue/v1"]`.
+This key replaces `agentlens/v1`; the fingerprint value does not change
+with the name. External consumers may treat the new driver as a distinct tool.
 If the primary site cannot be safely located, a permitted related location
 may be shown with a qualifier. Otherwise `locations` is empty and
 `properties.unlocated` is true. This is a valid log, not a claim that a

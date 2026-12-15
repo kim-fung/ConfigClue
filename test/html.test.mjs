@@ -15,6 +15,7 @@ test("demo preserves decisions, locations, differences, bytes and manual steps w
   const report = demo();
   const html = renderHtml(report, false);
   assert.equal(html, renderHtml(report, false));
+  assert.match(html, /<title>Configuration inspector · ConfigClue<\/title>/);
   const main = html.split("<main")[1].split("</main>")[0];
   const hero = main.split("</article>")[0];
   assert.match(hero, />selected<[\s\S]*>opus<[\s\S]*\.claude\/settings\.local\.json:2:3/);
@@ -53,6 +54,7 @@ test("share depends only on aggregate counts, coverage labels and known rule IDs
   const report = demo();
   report.findings.push({ ...report.findings[0], id: "AL9999" });
   const summary = renderHtml(report, true);
+  assert.match(summary, /<title>Inspection summary · ConfigClue<\/title>/);
   assert.match(summary, /AL2001/);
   assert.match(summary, /script-src 'none'/);
   assert.doesNotMatch(summary, /<script|AL9999|claude|codex|opus|sonnet|gpt-5|\.md|\.json|\.toml|:2:3|https?:/i);

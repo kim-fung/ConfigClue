@@ -32,14 +32,14 @@ test("RC05 SARIF links stable rules and IR fingerprints to exact one-based posit
   const files = { [shared]: `{\r\n  "model": 42,\r\n  "apiKey": "${marker}"\r\n}`, ".codex/config.toml": "model='gpt-5'" };
   const report = audit(files);
   const { tool: { driver }, results, properties } = run(report);
-  assert.equal(driver.name, "agentlens");
+  assert.equal(driver.name, "configclue");
   assert.deepEqual(properties.coverage, { status: "partial", gapCount: report.coverage.gaps.length });
   assert.deepEqual(results.map(r => [r.ruleId, r.level]), [["AL1002", "error"], ["AL5103", "warning"], ["AL2003", "note"]]);
   for (const [i, result] of results.entries()) {
     const rule = driver.rules[result.ruleIndex];
     assert.equal(rule.id, result.ruleId);
     assert.ok(rule.shortDescription.text && rule.fullDescription.text && rule.help.text && result.message.text);
-    assert.equal(result.partialFingerprints["agentlens/v1"], report.findings[i].fingerprint);
+    assert.deepEqual(result.partialFingerprints, { "configclue/v1": report.findings[i].fingerprint });
   }
   assert.deepEqual(results[0].locations[0].physicalLocation, {
     artifactLocation: { uri: shared }, region: { startLine: 2, startColumn: 3, endLine: 2, endColumn: 3 }
