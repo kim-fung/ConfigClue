@@ -294,7 +294,7 @@ test("AC10 policy, no coverage, paths, invalid combinations, widths and all comm
   const demo = json(["demo"]);
   assert.deepEqual(json(["demo"]), demo);
   assert.match(run(["--help"]), /ConfigClue[\s\S]+configclue audit \[path\]/);
-  assert.match(run(["demo"], 0, [], 60), /demo --verbose/);
+  assert.match(run(["demo"], 0, [], 60), /1 more finding\. .*demo --verbose/);
   assert.doesNotMatch(run(["demo", "--verbose"]), /\bexplain\b/i);
   assert.ok(validate({ ...demo, tool: { name: "agentlens", version: "0.2.0-rc.1" } }));
   assert.ok(!validate({ ...demo, tool: { name: "unrelated", version: demo.tool.version } }));
@@ -351,14 +351,20 @@ test("source CLI hints round-trip nested audits without printing private argumen
   const output = run(["audit", ...scope, "--verbose"], 0, [], 60);
   assert.ok(output.trimEnd().split("\n").every(line => line.length <= 60));
   assert.equal(output.match(/original launcher/g)?.length, 1);
+  assert.equal(output.match(/replace configclue with node dist\/cli\.js/g)?.length, 1);
   assert.match(output, /--cwd,\s+--target,\s+--agent,\s+--include-user/);
-  const match = output.match(/\bexplain\s+(AL2001-[\w-]+)/);
+  const match = output.match(/\bconfigclue explain\s+(AL2001-[\w-]+)/);
   assert.ok(match);
   assert.match(run(["explain", match[1], ...scope]), /selected opus at <level:1>\/\.claude\/settings\.local\.json/);
   assert.equal(run(["explain", match[1]], 2), "");
   const positional = run(["audit", folder]);
   assert.match(positional, /original audit path as --cwd/);
   assert.doesNotMatch(positional, /--target|--include-user|--agent|--config/);
+  put(model, '{"model":"haiku"}');
+  put(local, '{"model":"sonnet"}');
+  const command = run(["audit"]).match(/^ +configclue (explain AL2001-[\w-]+)$/m);
+  assert.ok(command);
+  assert.match(run(command[1].split(" ")), /selected sonnet at \.claude\/settings\.local\.json/);
   assert.doesNotMatch(run(["demo"]), /\bexplain\b/i);
 });
 
