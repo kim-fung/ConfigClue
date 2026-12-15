@@ -1,7 +1,8 @@
-# Independent RC acceptance criteria
+# ConfigClue: independent RC acceptance criteria
 
-Defined 2026-12-14 before the `0.2.0-rc.1` exercise. These are requirements,
-not results. The [verified alpha record](staging.md) is a different artifact.
+RC01-09 were defined before the `0.2.0-rc.1` exercise. The additional
+transition gates below apply to `0.2.0-rc.2`. These are requirements, not
+results. [Alpha](staging.md) and [RC1](rc-staging.md) are historical records.
 Keep [AC01-17](../acceptance.md) except where the new scope explicitly adds
 HTML, share, SARIF, baseline and policy behavior. Use only synthetic data.
 
@@ -16,6 +17,8 @@ HTML, share, SARIF, baseline and policy behavior. Use only synthetic data.
 | RC07 | Demo and audit support explicit offline HTML files and HTML-only share. Private canaries, commands and embedded markup never escape. Share excludes per-source paths and locations, including from hidden content. Exports obey explicit overwrite and input protection. |
 | RC08 | Render only verified synthetic reports offline. No external requests. Exercise keyboard navigation, focus, labels, filters, anchors, print, reduced motion, 320 px reflow and text contrast (4.5:1 regular, 3:1 large). Record untested modes. Browser evidence or simulated users do not qualify as real assistive technology or human research. |
 | RC09 | Retain checksum, isolated offline install, guard controls, previous regression suite, uninstall and clean-slot restore. Require a new live artifact, digest and source pin for release evidence; a local archive alone does not qualify. |
+| RC10 | Verify private `configclue@0.2.0-rc.2`, one `configclue` executable, shipped Apache-2.0 `LICENSE`, working local documentation targets and exact `kimttfung/ConfigClue` repo links. Human output uses ConfigClue; machine identifiers use `configclue`. Keep all 18 AL rule IDs. |
+| RC11 | Emit only `configclue-baseline` v1. Honor strictly valid historical v1 baselines without rewriting them. Reject prior reports, incomplete provider lists, malformed inputs and scan-only waivers. Provider loss and new findings must still gate. |
 
 ## Reproduce
 
@@ -30,11 +33,13 @@ node .\tests\acceptance\stage.mjs --file $archive $sha --links --rc
 node .\tests\acceptance\stage.mjs $url $sha --links --rc --browser
 ```
 
-`--rc` makes the candidate version mandatory. `--links` requires permission
+The harness targets RC2, including its `configclue` npm shim. `--rc` is
+retained for the staging workflow. `--links` requires permission
 to create local test links. Unix also uses `mkfifo` outside the scanner.
 `--browser` requires an existing Edge (Windows) or Chrome installation and
 `playwright-core` (tested with 1.56.1). Set `NODE_PATH` to the isolated driver's
-`node_modules` folder if needed. The driver uses a disposable headless context
+`node_modules` folder if needed. `CONFIGCLUE_QA_CHANNEL` selects a different
+installed browser channel. The driver uses a disposable headless context
 offline, with no user profile, no external navigation and no saved reports.
 `--self-check --browser` exercises only a synthetic control. Missing browser
 evidence, real assistive technology, full SARIF schema validation, human

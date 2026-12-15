@@ -1,4 +1,7 @@
-# Independent staging acceptance
+# Historical acceptance: AgentLens 0.1.0-alpha.1
+
+This record describes only the original name, license and bytes. It does not
+sign off ConfigClue. For historical replay use the [pinned alpha harness](https://github.com/kimttfung/ConfigClue/tree/1dea79fe29f30e2297b838a6566540e9074ffb3e/tests/acceptance).
 
 **Go for local, supervised alpha evaluation only. Hold public distribution.**
 On 2026-12-14 all **22/22** independent case groups passed on Windows ARM64,
@@ -6,7 +9,7 @@ Node 24.22.3, npm 11.19.1. The missing README instructions and four broken
 package links are fixed. Human usability, competitor execution and license
 approval remain open. Use the verified local archive, not the unrelated npm name.
 
-`0.1.0-alpha.1`, 212,989 bytes, [source 1dea79f](https://github.com/kimttfung/configclue/commit/1dea79fe29f30e2297b838a6566540e9074ffb3e).
+`0.1.0-alpha.1`, 212,989 bytes, [source 1dea79f](https://github.com/kimttfung/ConfigClue/commit/1dea79fe29f30e2297b838a6566540e9074ffb3e).
 Independently downloaded SHA-256:
 `eb67044bc206c17adb111e81cbf81189b3bc07cad94caa2e6bb646f0ede13030`.
 These results apply to this archive; separate evidence is identified below.
@@ -44,7 +47,7 @@ cleans up. Exit 1 means failure; `RISK` calls for evidence outside the runner.
 | AC08 | Pass | Opt-in home only; traversal refused. Junction and 512 KiB + 1 skipped without opening. 40 x 500 KiB and 1,000 file stops; entry limit and four Claude hops enforced. |
 | AC09 | Pass | Project snapshot unchanged. Existing report preserved until explicit overwrite; input, directory, missing and linked parents refused. |
 | AC10 | Pass | V1 shape, references and process exits checked against packaged contract. Stable order and fingerprints; empty 0, strict empty/partial 2, warning threshold 1, invalid usage 2. |
-| AC11 | Pass | All five commands locally. Separate [1dea79f CI matrix](https://github.com/kimttfung/configclue/actions/runs/49427979948): 9/9 jobs passed both npm test and installed-package smoke, Node 22/24/26 on Linux/macOS/Windows; native repacks. |
+| AC11 | Pass | All five commands locally. Separate [1dea79f CI matrix](https://github.com/kimttfung/ConfigClue/actions/runs/49427979948): 9/9 jobs passed both npm test and installed-package smoke, Node 22/24/26 on Linux/macOS/Windows; native repacks. |
 | AC12 | Pass | Landing page, transcript, four JSON links and package returned HTTP 200. Digest matched handoff. No HTML report export or public sharing; deferred. |
 | AC13 | Pass | Followed shipped README: offline install, demo (both model locations 2:3), eight examples and removal succeeded. Three local targets (security, two schemas) matched source. All four online docs returned HTTP 200 and matched pinned files at review time. |
 | AC14 | Unknown | [Separate research](../research/comparison.md) on unchanged CLI code at 710d60a: 16 fixtures, 20 AgentLens reports. Four static competitor reviews, no competitor runs or human study. |
