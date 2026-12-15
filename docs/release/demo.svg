@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 880 376" width="880" height="376">
+  <title id="title">AgentLens demo: Claude model precedence</title>
+  <desc id="desc">AgentLens inspected nine synthetic sources and reported two findings. Local settings select opus over the shared sonnet at line 2, column 3 in each file. The runtime model is unknown.</desc>
+  <rect width="880" height="376" rx="14" fill="#10251f"/>
+  <g font-family="Consolas, 'Liberation Mono', monospace" font-size="19" fill="#f2f7f5" xml:space="preserve">
+    <text x="30" y="44" fill="#9ae4cf">$ agentlens demo --verbose</text>
+    <path d="M30 64H850" stroke="#496960"/>
+    <text x="30" y="98">AgentLens 0.2.0-rc.1 | demo</text>
+    <text x="30" y="129">Coverage: complete-for-declared-scope | 9 sources | 2 findings</text>
+    <text x="30" y="160">Static scenario: claude, codex | runtime unknown</text>
+    <text x="30" y="191">...</text>
+    <text x="30" y="222">claude / model (scalar, inventory)</text>
+    <text x="30" y="253" fill="#ffe0a1">  shadowed sonnet at .claude/settings.json:2:3</text>
+    <text x="30" y="284">  Local overrides shared, then user.</text>
+    <text x="30" y="315" fill="#a1f7bd" font-weight="bold">  selected opus at .claude/settings.local.json:2:3</text>
+    <text x="30" y="346">  Local overrides shared, then user.</text>
+  </g>
+</svg>

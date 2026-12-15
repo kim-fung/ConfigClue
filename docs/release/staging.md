@@ -5,6 +5,15 @@ does not make staging public. **Hold release until the [acceptance gates](../acc
 have evidence for the exact package**, including [independent QA](../qa/staging.md).
 An absent result is a release risk, not a pass.
 
+![Installed demo: Claude's local opus overrides shared sonnet at line 2, column 3 of each file. Runtime selection is unknown.](demo.svg)
+
+This excerpt comes from `agentlens demo --verbose` at 80 columns, installed
+from the [pinned source](https://github.com/kimttfung/agentlens/commit/4c88b5b43e22ad9d1f17b5973938776e46631b83).
+The synthetic scenario has nine sources and two findings. The local
+`.claude/settings.local.json` selects `opus` over `sonnet` in
+`.claude/settings.json` among inspected files only. Use the live stage's
+plain-text transcript or run the command for the complete context.
+
 ## Produce a candidate
 
 Use a clean checkout, current Node.js LTS (22, 24 or 26) and its npm. Start
@@ -71,7 +80,7 @@ Rebuild from clean source before release.
   assistive-technology testing is not implied by semantic HTML.
 - For a demo capture, use the verified live preview and the actual synthetic
   HTML or transcript, not a hand-authored sample. Capture after digest checks,
-  exclude browser chrome and private paths, and keep screenshots outside Git.
+  exclude browser chrome and private paths, and keep binary screenshots outside Git.
   Supply alt text describing the observed selection, source and scope caveat;
   link the plain transcript as a text alternative.
 - Monitoring is opt-in and local: after a change, rerun the harness and compare
@@ -175,7 +184,8 @@ scanner import boundaries, formatting, regressions, runtime/schema agreement
 and guarded offline packaging. Inline staging is not exposed in CI.
 
 The [consumer example](../../examples/consumer.yml) builds a separately pinned
-AgentLens source checkout, **not** the PR's code. Review the full source SHA
+AgentLens source checkout, **not** the PR's code. `--ci` disallows policy
+suppressions and personal scope. Review the full source SHA
 before copying it to a public project's workflow. It never installs a package
 named `agentlens` from a registry. Strict coverage intentionally blocks empty
 or partial scans. Use only synthetic repositories for rehearsal.

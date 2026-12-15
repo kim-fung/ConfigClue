@@ -1,0 +1,37 @@
+# Copy to a public consumer repository's .github/workflows/ only after review.
+# This uses the verified source checkout, never the unrelated registry package.
+name: Inspect project configuration
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kimttfung/agentlens
+          ref: 4c88b5b43e22ad9d1f17b5973938776e46631b83
+          path: inspector
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          token: ''
+          package-manager-cache: false
+      - working-directory: inspector
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          node dist/cli.js audit ../project --ci --fail-on error --strict-coverage
