@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "inventory": { "type": "http", "url": "https://example.invalid" }
+  }
+}

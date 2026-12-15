@@ -1,0 +1,42 @@
+{
+  "name": "agentlens",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "Offline configuration provenance inspector for Claude Code and Codex",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "agentlens": "dist/cli.js" },
+  "files": [
+    "dist/*.js",
+    "schemas/*.json",
+    "SECURITY.md",
+    "demo/.claude/settings.json",
+    "demo/.claude/settings.local.json",
+    "demo/.claude/skills/outline/SKILL.md",
+    "demo/.agents/skills/check/SKILL.md",
+    "demo/.codex/config.toml",
+    "demo/.mcp.json",
+    "demo/AGENTS.md",
+    "demo/CLAUDE.md",
+    "demo/guide.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/cli.test.mjs",
+    "bench": "node tools/staging/check.mjs --bench",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "jsonc-parser": "3.3.1",
+    "smol-toml": "1.9.1",
+    "yaml": "2.9.1"
+  },
+  "bundleDependencies": ["jsonc-parser", "smol-toml", "yaml"],
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "ajv": "8.20.0",
+    "typescript": "5.9.3"
+  }
+}
