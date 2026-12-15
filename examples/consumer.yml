@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kimttfung/ConfigClue
-          ref: 4c88b5b43e22ad9d1f17b5973938776e46631b83
+          ref: a01f3d7525bc30ca7320ad95ed3d6b66f7496e7d
           path: inspector
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
