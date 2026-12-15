@@ -39,6 +39,6 @@ jobs:
         run: node tools/staging/hygiene.mjs
       - name: Regression suite and schema contracts
         run: npm test
-      - run: node --test tools/staging/serve.test.mjs
+      - run: node --test tools/staging/serve.test.mjs tools/release/review.test.mjs
       - name: Pack, inspect, install, run guarded acceptance and restore
         run: node tools/staging/check.mjs --guarded

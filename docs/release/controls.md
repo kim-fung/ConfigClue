@@ -22,7 +22,7 @@ the import lint is not a security sandbox. Dependencies are restored only
 for the trusted build, never from a scanned project.
 
 Record the full clean revision, version, platform, Node and npm, archive
-SHA-256, npm SHA-512 integrity, lockfile SHA-256, manifest count, CI links
+SHA-256, installed `payloadSha256`, npm SHA-512 integrity, lockfile SHA-256, manifest count, CI links
 and independent acceptance. The RC stage includes a production-only CycloneDX
 SBOM made with `npm sbom --omit=dev --package-lock-only --sbom-format cyclonedx`.
 Run that step in a temporary `configclue` directory with only the manifest
@@ -30,6 +30,38 @@ and lockfile: npm can use the checkout directory as the root component name.
 The lock inventory is checked against the installed bundle; it is **not**
 signed provenance. Preserve the original verified bytes: line endings,
 compiler and npm versions may affect cross-host reproducibility.
+
+### Local staging is not npm staging
+
+`node tools/staging/check.mjs --stage` retains a **local** bundle. It has
+no registry authority. In contrast, [npm staged publishing](https://docs.npmjs.com/staged-publishing/)
+for a previously nonexistent name creates a **public `0.0.0-stage` placeholder**
+immediately. The candidate version and its contents remain staged pending
+approval, but the name and placeholder do not stay private. Even the first
+registry staging operation needs separate explicit owner approval for that
+public change, in addition to approval of the final release. Do not use it
+as a dry run or a name-availability probe. npm documents Node 22.14+,
+npm 11.15+ and a 2FA-enabled maintainer account for staged publishing;
+submission itself need not prompt for 2FA. No such operation is authorized here.
+
+### Why the archive pins differ
+
+For [revision 70698ab](https://github.com/kimttfung/ConfigClue/commit/70698abd5fb18dd010cf27e8979f50a275bc0373),
+[all nine smoke jobs](https://github.com/kimttfung/ConfigClue/actions/runs/49449634928)
+reported 308 entries. A read-only reproduction with npm's packlist and
+portable tar settings recreated **both exact SHA-256s** in memory:
+
+| Pack host | Bundled `yaml/bin.mjs` mode | Raw `.tgz` SHA-256 |
+| --- | --- | --- |
+| Windows | `0644` | `a7d9965c3dde50a2845079e07cd3ecd94b31744f92241c23a7b8ff36a8e2d95f` |
+| Linux and macOS | `0755` | `52f33cf3bbb1e3347d73fc00de233eab35c8eebc78d9c0aa9276a00d0382b4ea` |
+
+Only that tar entry's mode digits (header offsets 103–105) and checksum
+digit (153) differed after decompression. All 1,203,777 file bytes matched.
+No vendor file or output artifact was changed. This accounts for that run,
+not future mismatches. Compare the [installed payload](staging.md#installed-payload-parity)
+on every candidate and retain the raw pin of the exact archive approved for
+handoff. A common payload digest cannot authorize a different archive.
 
 ## Dependency and license review
 
@@ -106,7 +138,8 @@ accessibility checks, independent QA and hosted results before sign-off.
    review who can change release workflows, environments and tags.
    No shared credentials or long-lived
    automation token. Keep PR checks unable to publish.
-3. Require a green protected revision, the nine release-smoke jobs, a clean
+3. Require a green protected revision, the Ubuntu reference and all nine
+   release-smoke cells with matching installed payloads, a clean
    dependency review, independent staged acceptance, accessibility evidence,
    compatibility notes, benchmark gates and a successful cross-version
    rollback. Compare release notes, version and artifact contents. Record
