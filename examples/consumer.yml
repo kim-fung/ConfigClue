@@ -1,6 +1,6 @@
 # Copy to a public consumer repository's .github/workflows/ only after review.
-# This uses the verified source checkout, never the unrelated registry package.
-name: Inspect project configuration
+# Build a reviewed ConfigClue source revision, not a registry package.
+name: Inspect project configuration with ConfigClue
 
 on:
   pull_request:
@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: kimttfung/configclue
+          repository: kimttfung/ConfigClue
           ref: 4c88b5b43e22ad9d1f17b5973938776e46631b83
           path: inspector
           persist-credentials: false

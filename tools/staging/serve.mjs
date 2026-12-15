@@ -5,18 +5,15 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sha256 } from '../release/review.mjs';
+import { candidate, sha256 } from '../release/review.mjs';
 
 const types = new Map([
-  ['agentlens.tgz', 'application/gzip'],
+  ['configclue.tgz', 'application/gzip'],
   ['transcript.txt', 'text/plain; charset=utf-8'],
   ['audit.json', 'application/json'],
   ['compare.json', 'application/json'],
   ['explain.json', 'application/json'],
   ['evidence.json', 'application/json'],
-]);
-
-const reports = new Map([
   ['report.html', 'text/html; charset=utf-8'],
   ['share.html', 'text/html; charset=utf-8'],
   ['issues.sarif', 'application/sarif+json'],
@@ -25,29 +22,29 @@ const reports = new Map([
 ]);
 
 export function loadBundle(id) {
-  assert.match(id, /^agentlens-stage-[A-Za-z0-9]{6}$/);
+  assert.match(id, /^configclue-stage-[A-Za-z0-9]{6}$/);
   const dir = join(tmpdir(), id);
   assert(lstatSync(dir).isDirectory());
   const files = new Map();
-  function add(name) {
+  for (const name of types.keys()) {
     const path = join(dir, name);
     const stat = lstatSync(path);
     assert(stat.isFile() && stat.nlink === 1 && stat.size > 0);
     files.set(name, readFileSync(path));
   }
-  for (const name of types.keys()) add(name);
-  if (JSON.parse(files.get('evidence.json')).version !== '0.1.0-alpha.1') {
-    for (const name of reports.keys()) add(name);
-  }
+  const evidence = JSON.parse(files.get('evidence.json'));
+  assert.equal(evidence.name, 'configclue');
+  assert.equal(evidence.version, candidate);
+  assert.equal(evidence.sha256, sha256(files.get('configclue.tgz')));
   const digest = sha256([...files.values()].map(sha256).join(''));
   return { files, digest };
 }
 
-function index(hash, rc) {
+function index(hash) {
   return Buffer.from(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AgentLens | Private staging</title>
+<title>ConfigClue | Private staging</title>
 <style>
   body { font: 1.1rem/1.55 system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem;
          max-width: 40rem; background: #fafbf9; color: #172820; overflow-wrap: anywhere }
@@ -60,36 +57,36 @@ function index(hash, rc) {
   code { font-size: .95em }
 </style></head>
 <body><main>
-<p>${rc ? 'Release candidate' : 'Private alpha'} &middot; Local staging</p>
-<h1>AgentLens</h1>
+<p>Release candidate &middot; Local staging</p>
+<h1>ConfigClue</h1>
 <p>Inspect which settings and instructions Claude Code and Codex can see.
 These results come from the installed CLI on a synthetic project, not a live agent session.</p>
 <h2>Read the results</h2>
-${rc ? `<p><a href="/report.html">Explore the offline demo report (HTML)</a></p>
-<p><a href="/share.html">View the project summary without source locations (HTML)</a></p>` : ''}
+<p><a href="/report.html">Explore the offline demo report (HTML)</a></p>
+<p><a href="/share.html">View the project summary without source locations (HTML)</a></p>
 <p><a href="/transcript.txt">Plain-text transcript of all five commands</a></p>
 <ul>
 <li><a href="/explain.json">Explain the Claude model selection (JSON)</a></li>
 <li><a href="/compare.json">Compare Claude Code and Codex (JSON)</a></li>
 <li><a href="/audit.json">Inspect the project audit (JSON)</a></li>
-${rc ? `<li><a href="/issues.sarif">Download findings (SARIF)</a></li>
+<li><a href="/issues.sarif">Download findings (SARIF)</a></li>
 <li><a href="/baseline.json">Inspect the findings baseline (JSON)</a></li>
-<li><a href="/sbom.json">Inspect bundled dependencies (CycloneDX JSON)</a></li>` : ''}
+<li><a href="/sbom.json">Inspect bundled dependencies (CycloneDX JSON)</a></li>
 <li><a href="/evidence.json">Review package, rollback and load evidence (JSON)</a></li>
 </ul>
 <h2>Try the CLI</h2>
-<p><a href="/agentlens.tgz" download>Download the npm package (.tgz)</a><br>
+<p><a href="/configclue.tgz" download>Download the ConfigClue npm package (.tgz)</a><br>
 SHA-256: <code>${hash}</code></p>
-<p>Verify the digest against the release handoff. Use this file, not the unrelated npm registry package.
+<p>Verify the digest against the release handoff. This private build installs from the local archive only.
 From an empty folder with Node.js 22, 24 or 26:</p>
-<code>npm install --offline --ignore-scripts --no-audit --no-fund ./agentlens.tgz</code><br>
-<code>npm exec --offline -- agentlens demo</code>
+<code>npm install --offline --ignore-scripts --no-audit --no-fund ./configclue.tgz</code><br>
+<code>npm exec --offline -- configclue demo</code>
 <p>Only available on this machine. No uploads, cookies or analytics.</p>
 </main></body></html>`);
 }
 
 export function stagingServer(files) {
-  const page = index(sha256(files.get('agentlens.tgz')), files.has('report.html'));
+  const page = index(sha256(files.get('configclue.tgz')));
   const policy = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
   let reportPolicy = policy;
   if (files.has('report.html')) {
@@ -110,7 +107,7 @@ export function stagingServer(files) {
     res.setHeader('Referrer-Policy', 'no-referrer');
     const name = req.url.slice(1);
     const home = req.url === '/';
-    const type = types.get(name) ?? reports.get(name);
+    const type = types.get(name);
     if (req.headers.host !== `127.0.0.1:${req.socket.localPort}` ||
         !req.url.startsWith('/') || (!home && (!type || !files.has(name)))) {
       return res.writeHead(404).end();
@@ -121,7 +118,7 @@ export function stagingServer(files) {
     const body = home ? page : files.get(name);
     res.setHeader('Content-Type', home ? 'text/html; charset=utf-8' : type);
     res.setHeader('Content-Length', body.length);
-    if (name === 'agentlens.tgz') res.setHeader('Content-Disposition', 'attachment; filename="agentlens.tgz"');
+    if (name === 'configclue.tgz') res.setHeader('Content-Disposition', 'attachment; filename="configclue.tgz"');
     res.end(req.method === 'GET' ? body : undefined);
   });
   return server;
