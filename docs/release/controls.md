@@ -11,6 +11,10 @@ release trigger.
 
 ## Check a candidate without publishing
 
+See the [merged 8656c2d qualification](../qa/merged-8656c2d.md). Earlier
+builds also used `0.2.0-rc.2`; match the full revision, archive SHA-256
+and installed payload digest rather than relying on the version alone.
+
 From a fresh approved checkout, follow the [staging runbook](staging.md).
 Use `node tools/staging/check.mjs --preflight` for the production decision.
 It performs offline dry-run and real packing, validation, installation and
@@ -30,6 +34,23 @@ and lockfile: npm can use the checkout directory as the root component name.
 The lock inventory is checked against the installed bundle; it is **not**
 signed provenance. Preserve the original verified bytes: line endings,
 compiler and npm versions may affect cross-host reproducibility.
+
+### Public name check is not authorization
+
+Only the owner-gated release-smoke **reference** job on a public run makes
+the anonymous, read-only npm metadata check. It validates `npm/latest` as a
+control before checking `configclue`. A normal 404 means no public record
+was observed, not that the name is available or cleared. A matching 200
+means a record exists; verify rights separately. Other responses, redirects,
+timeouts and malformed data produce a warning, not a failed offline package
+check. The separate offline mock tests must pass before the lookup runs;
+a test failure blocks verification. The scanner and normal CI do not
+perform this lookup.
+
+Only the owner can confirm personal publishing authority, 2FA and working
+account recovery. Record the decision, not account details, credentials or
+recovery material. This check neither initializes a package nor authorizes
+registry staging or publication.
 
 ### Local staging is not npm staging
 
