@@ -105,7 +105,8 @@ function pack() {
   assert.equal(info.integrity, 'sha512-' + createHash('sha512').update(readFileSync(archive)).digest('base64'));
   assert.deepEqual(info.bundled.sort(), dependencies);
   const required = new Set([
-    'package.json', 'README.md', 'SECURITY.md', 'dist/cli.js', 'schemas/policy-v1.json', 'schemas/report-v1.json',
+    'package.json', 'README.md', 'SECURITY.md', 'docs/branding/configclue.svg',
+    'dist/cli.js', 'schemas/policy-v1.json', 'schemas/report-v1.json',
     'demo/.claude/settings.json', 'demo/.claude/settings.local.json', 'demo/.codex/config.toml',
     'demo/.claude/skills/outline/SKILL.md', 'demo/.agents/skills/check/SKILL.md',
     'demo/.mcp.json', 'demo/AGENTS.md', 'demo/CLAUDE.md', 'demo/guide.md',
