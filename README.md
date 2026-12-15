@@ -1,13 +1,28 @@
-# AgentLens
+<p align="center">
+  <img src="docs/branding/configclue.svg" width="78" height="78" alt="">
+</p>
+<h1 align="center">ConfigClue</h1>
+<p align="center">
+  <strong>Know what your AI agent is configured to see.</strong>
+</p>
+<p align="center">
+  Inspect, debug, and optimize your AI agent configuration.<br>
+  One command. Claude Code and Codex.
+</p>
+<p align="center">
+  <strong>Planned npm command — not yet published</strong><br>
+  <code>npx configclue audit</code>
+</p>
+<p align="center"><a href="#try-it-locally">Local quickstart</a></p>
 
 **Why did the local model override the shared one? Why does Codex see
-different instructions from Claude Code?** AgentLens traces a setting to
+different instructions from Claude Code?** ConfigClue traces a setting to
 its source files and compares the two CLIs for the same launch directory.
-It works offline, without launching either agent.
+It works offline, without telemetry or launching either agent.
 
-Provisional name. **Unpublished 0.2.0-rc.1**, not a production release.
-The package is private and unlicensed pending owner approval. There is no
-registry install, account, telemetry or cloud service.
+**Unpublished 0.2.0-rc.1** still uses the legacy `agentlens` executable
+shown below. The package is private and unlicensed pending owner approval.
+No account or cloud service is required.
 
 ## Try it locally
 
