@@ -96,20 +96,23 @@ function sandbox(base) {
     }
   }
 
-  function guarded(root, args, { forbidden = [], columns = 80 } = {}) {
+  function guarded(root, args, { forbidden = [], columns = 80, changeOnOpen, readOnly = false } = {}) {
     const result = spawnSync(process.execPath, [
-      '--permission', `--allow-fs-read=${base}`, `--allow-fs-write=${base}`,
+      '--permission', `--allow-fs-read=${base}`, ...(readOnly ? [] : [`--allow-fs-write=${base}`]),
       `--allow-fs-read=${guard}`, '--require', guard, ...args,
     ], {
       env: { ...env, COLUMNS: String(columns), AGENTLENS_QA_VALUE: marker,
-        AGENTLENS_QA_GUARD: JSON.stringify({ root, forbidden }) },
+        AGENTLENS_QA_GUARD: JSON.stringify({ root, forbidden, changeOnOpen }) },
       cwd: root, encoding: 'utf8', timeout: 30_000, maxBuffer: 16 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true,
     });
     check(!result.error, `CLI could not finish (${result.error?.code})`);
     const events = result.output[3].trim().split('\n');
     check(events[0] === 'ready' && /^reads:\d+$/.test(events.at(-1)), 'guard did not complete');
-    return { ...result, violations: events.slice(1, -1), reads: Number(events.at(-1).slice(6)) };
+    const changes = events.filter((e) => e === 'fixture-changed').length;
+    check(changes === (changeOnOpen ? 1 : 0), 'file change probe did not run exactly once');
+    return { ...result, violations: events.slice(1, -1).filter((e) => e !== 'fixture-changed'),
+      reads: Number(events.at(-1).slice(6)) };
   }
 
   const modules = join(install, 'node_modules');
@@ -186,18 +189,34 @@ console.log(process.env.HOME === process.env.USERPROFILE && process.cwd() === pr
   `], { forbidden: [join(fixture, 'package.json')] });
   check(guarded.status === 0 && guarded.violations.join() === 'subprocess,network,forbidden-read',
     'guard self-check failed');
+  const target = join(fixture, 'changing.txt');
+  writeFileSync(target, 'test');
+  const changed = ctx.guarded(fixture, ['-e', `
+    const fs = require('node:fs');
+    const size = fs.lstatSync('changing.txt').size;
+    const fd = fs.openSync('changing.txt', 'r');
+    if (fs.fstatSync(fd).size === size) process.exitCode = 1;
+    fs.closeSync(fd);
+  `], { changeOnOpen: target });
+  check(changed.status === 0 && !changed.violations.length, 'file change control failed');
   cli.uninstall();
   console.log('Harness self-check only: checksum, privacy, isolated install, guards and uninstall OK. No product tested.');
 }
 
 async function main() {
-  check(selfCheck ? args.length === 1 : source && checksum && flags.every((f) => f === '--links'),
-    'usage: node tests/acceptance/stage.mjs --self-check | (<loopback-url> | --file <file.tgz>) <sha256> [--links]');
+  const browser = args.includes('--browser');
+  check(selfCheck ? args.length === 1 || (args.length === 2 && browser)
+    : source && checksum && flags.every((f) => ['--links', '--rc', '--browser'].includes(f)),
+  'usage: stage.mjs --self-check [--browser] | (<loopback-url> | --file <file.tgz>) <sha256> [--links] [--rc] [--browser]');
   if (!selfCheck) check(/^[a-f0-9]{64}$/i.test(checksum), 'expected a SHA-256 digest from the staging owner');
   const base = mkdtempSync(join(tmpdir(), 'al-qa-'));
   try {
     const ctx = sandbox(base);
-    if (selfCheck) return preflight(ctx);
+    if (selfCheck) {
+      preflight(ctx);
+      if (browser) await (await import('./browser.mjs')).browserControl(ctx.base, check);
+      return;
+    }
     const bytes = offline ? localArchive(source, checksum) : await download(source, checksum);
     writeFileSync(ctx.archive, bytes, { flag: 'wx' });
     if (offline) console.log('RISK AC12/17 local artifact only; HTTP staging access not verified');
@@ -206,7 +225,8 @@ async function main() {
     console.log(`AC11 installed on ${process.platform}/${process.arch}, Node ${process.version}`);
     let before;
     try {
-      runCases({ ...ctx, ...cli, check, reason, links: flags.includes('--links') });
+      const rc = flags.includes('--rc') || browser || cli.manifest.version === '0.2.0-rc.1';
+      await runCases({ ...ctx, ...cli, check, reason, links: flags.includes('--links'), rc, browser });
       before = cli.run(ctx.home, ['demo', '--format', 'json']);
     } finally {
       cli.uninstall();

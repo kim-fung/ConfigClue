@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync,
   rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, matchesGlob } from 'node:path';
+import { rcCases } from './rc.mjs';
 
 const json = JSON.stringify;
 const model = (name) => json({ model: name });
@@ -41,7 +42,8 @@ function snapshot(root, exclude = []) {
   return json(entries);
 }
 
-export function runCases({ base, home, marker, manifest, pkg, run, links, privateOutput, check, reason }) {
+export async function runCases({ base, home, marker, manifest, pkg, run, links, privateOutput, check,
+  reason, rc, browser }) {
   let count = 0;
   let failures = 0;
   const seen = new Set();
@@ -86,33 +88,30 @@ export function runCases({ base, home, marker, manifest, pkg, run, links, privat
     }
     for (const finding of report.findings) {
       fields(finding, schema.definitions.rule, 'finding');
-      check(finding.fingerprint?.startsWith(`${finding.id}-`) && finding.locations.length &&
+      check(typeof finding.fingerprint === 'string' && finding.fingerprint.length > 0 &&
+        (rc || finding.fingerprint.startsWith(`${finding.id}-`)) && finding.locations.length &&
         finding.remediation && finding.docs.length, 'missing fingerprint, location, action or docs');
       finding.locations.forEach(location);
       seen.add(finding.id);
     }
-    if (command === 'compare' || command === 'demo') {
+    if (command === 'compare' || command === 'demo' ||
+      (rc && command === 'audit' && Object.hasOwn(report, 'comparison'))) {
       check(json(report.comparison.map((c) => c.key).sort()) ===
         json(['hooks', 'instructions', 'mcp', 'model', 'skills']), 'incomplete comparison');
       for (const row of report.comparison) {
         fields(row, schema.properties.comparison.items, 'comparison');
+        for (const agent of ['claude', 'codex']) {
+          fields(row[agent], schema.definitions.view, agent);
+          fields(row[agent].inactive, schema.definitions.view.properties.inactive, 'inactive');
+        }
         check([...row.claude.sources, ...row.codex.sources].every((id) => ids.has(id)),
           'unresolvable comparison source');
       }
     } else check(!Object.hasOwn(report, 'comparison'), 'unexpected comparison');
   }
 
-  function test(label, fn) {
-    const root = join(base, `case-${++count}`);
-    mkdirSync(join(root, '.git'), { recursive: true });
-    try {
-      const detail = fn(root);
-      console.log(`PASS ${label}${detail ? `: ${detail}` : ''}`);
-    } catch (err) {
-      failures++;
-      console.error(`FAIL ${label}: ${reason(err)}`);
-    }
-  }
+  const cases = [];
+  const test = (label, fn) => cases.push({ label, fn });
 
   function cli(root, args, expected, opts) {
     const result = run(root, args, opts);
@@ -454,8 +453,9 @@ export function runCases({ base, home, marker, manifest, pkg, run, links, privat
       'missing npm installation and CLI workflow instructions');
   });
   test('AC15 installed metadata, package scope and offline dependencies', () => {
-    check(manifest.name === 'agentlens' && /^0\.1\.0-alpha\.\d+$/.test(manifest.version) &&
-      manifest.bin?.agentlens?.replace(/^\.\//, '') === 'dist/cli.js', 'unexpected alpha package identity or bin');
+    const expected = rc ? manifest.version === '0.2.0-rc.1' : /^0\.1\.0-alpha\.\d+$/.test(manifest.version);
+    check(manifest.name === 'agentlens' && expected &&
+      manifest.bin?.agentlens?.replace(/^\.\//, '') === 'dist/cli.js', 'unexpected package identity or bin');
     const top = readdirSync(pkg);
     const allowed = new Set(['README.md', 'SECURITY.md', 'LICENSE', 'LICENSE.md', 'NOTICE', 'package.json',
       'dist', 'docs', 'schemas', 'demo', 'node_modules']);
@@ -499,6 +499,19 @@ export function runCases({ base, home, marker, manifest, pkg, run, links, privat
     }
     return `requested:max ${widths.join(', ')}`;
   });
+  if (rc) rcCases({ test, cli, audit, machine, partial, check, privateOutput, links, browser, marker, home,
+    pkg, put, snapshot, skill, has });
+  for (const { label, fn } of cases) {
+    const root = join(base, `case-${++count}`);
+    mkdirSync(join(root, '.git'), { recursive: true });
+    try {
+      const detail = await fn(root);
+      console.log(`PASS ${label}${detail ? `: ${detail}` : ''}`);
+    } catch (err) {
+      failures++;
+      console.error(`FAIL ${label}: ${reason(err)}`);
+    }
+  }
   const missing = [...catalog].filter((id) => !seen.has(id));
   if (missing.length) console.log(`RISK AC05 no positive observation of ${missing.join(', ')}`);
   console.log(`Observed ${seen.size} distinct rule IDs. ${count - failures}/${count} case groups passed.`);

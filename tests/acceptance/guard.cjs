@@ -5,7 +5,7 @@ const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const { syncBuiltinESMExports } = require('node:module');
 
-const { root, forbidden } = JSON.parse(process.env.AGENTLENS_QA_GUARD);
+const { root, forbidden, changeOnOpen } = JSON.parse(process.env.AGENTLENS_QA_GUARD);
 delete process.env.AGENTLENS_QA_GUARD;
 const signal = (event) => fs.writeSync(3, `${event}\n`);
 const reject = (kind) => {
@@ -44,6 +44,7 @@ const normalize = (file) => {
 };
 const denied = forbidden.map(normalize);
 const folder = normalize(root) + path.sep;
+let change = changeOnOpen && normalize(changeOnOpen);
 const reads = new Set();
 for (const api of [fs, fs.promises]) {
   for (const name of ['open', 'readFile', 'createReadStream', 'openAsBlob', 'opendir', 'readdir']) {
@@ -55,6 +56,12 @@ for (const api of [fs, fs.promises]) {
           const absolute = normalize(file);
           if (denied.some((d) => absolute === d || absolute.startsWith(d + path.sep))) {
             reject('forbidden-read');
+          }
+          // One deterministic size change in the synthetic file, not a timed race.
+          if (name === 'open' && change === absolute && absolute.startsWith(folder)) {
+            change = undefined;
+            fs.appendFileSync(file, ' ');
+            signal('fixture-changed');
           }
           if (absolute.startsWith(folder) && !['opendir', 'readdir'].includes(name)) {
             reads.add(absolute);
