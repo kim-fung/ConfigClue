@@ -1,7 +1,7 @@
 import { join, relative, sep } from "node:path";
 import { SafeFS, type Skip, type Workspace } from "./fs.js";
 import { at, type Agent, type Kind, type Location, type Scan, type Source } from "./ir.js";
-import { sourceLabel } from "./redact.js";
+import { identity, sourceLabel } from "./redact.js";
 import { flag } from "./rules.js";
 import { filled, parseConfig, table, type Config } from "./parse.js";
 
@@ -18,7 +18,7 @@ export interface Input {
 }
 export interface Layer extends Input { config?: Config }
 export class Discovery {
-  readonly scan: Scan = { sources: [], entries: [], findings: [], occurrences: new Map(), gaps: new Set() };
+  readonly scan: Scan = { sources: [], entries: [], findings: [], occurrences: new Map(), identities: new Map(), gaps: new Set() };
   readonly lookup = new Map<string, string>();
   projectTrust: "unknown" | "trusted" | "untrusted" = "unknown";
   private count = { claude: 0, codex: 0 };
@@ -37,16 +37,17 @@ export class Discovery {
     const path = join(site.base, name);
     const root = this.root(site);
     const read = skipped ?? this.fs.read(root, path);
-    if (read === undefined) return;
+    if (read === undefined && kind !== "skill") return;
     const source: Source = {
       id: site.agent + ++this.count[site.agent], path: "", kind, agent: site.agent,
-      scope: site.scope, level: site.level, state: typeof read === "string" ? "skipped" : "read",
-      bytes: typeof read === "string" ? 0 : read.bytes, via
+      scope: site.scope, level: site.level, state: !read ? "missing" : typeof read === "string" ? "skipped" : "read",
+      bytes: typeof read === "object" ? read.bytes : 0, via
     };
     source.path = sourceLabel(source, name);
     this.scan.sources.push(source);
+    this.scan.identities.set(source.id, identity(source, name));
     this.lookup.set(source.id, (site.scope === "user" ? "<user>/" : "") + relative(root, path).split(sep).join("/"));
-    if (typeof read === "string") {
+    if (!read || typeof read === "string") {
       flag(this.scan, read === "unsafe" ? "AL5105" : "AL1004", at(source));
       return { source, path };
     }
@@ -101,8 +102,8 @@ export class Discovery {
       if (this.ws.git && cwd.level && process.platform !== "win32" && !this.ws.worktree) {
         load({ ...cwd, level: 0, scope: "local", base: this.ws.root }, ".claude/settings.local.json");
       }
-      if (this.ws.worktree) this.scan.gaps.add("Main checkout local settings not inspected");
     }
+    if (this.ws.worktree) this.scan.gaps.add("Main checkout layers for a Git file marker are not inspected");
     return layers;
   }
 }

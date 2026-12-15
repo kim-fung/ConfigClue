@@ -46,14 +46,61 @@ const catalog = {
 };
 export type RuleId = keyof typeof catalog;
 export const rules = (Object.keys(catalog) as RuleId[]).map(id => ({ id, ...catalog[id] }));
-export type Finding = typeof rules[number] & { locations: Location[]; fingerprint: string };
+export type Finding = typeof rules[number] & {
+  locations: Location[]; fingerprint: string; impact: string; confirmation: string;
+  binding: "fixed-slot" | "scan-only"; suppressed?: boolean; isNew?: boolean;
+};
+const impact: Record<RuleId, string> = {
+  AL1001: "The affected layer cannot establish a setting.",
+  AL1002: "This value cannot be applied with the supported type.",
+  AL1003: "Resolution from this ambiguous file is unknown.",
+  AL1004: "The inspection is incomplete; omitted content may matter.",
+  AL1101: "The referenced guidance is missing from the estimate.",
+  AL1102: "Expansion stopped before revisiting the active file.",
+  AL2001: "Changing only the lower model does not change this projection.",
+  AL2003: "Project contributions depend on workspace trust.",
+  AL2101: "Some project guidance may not reach the session.",
+  AL2102: "Standing instructions use context even for unrelated tasks.",
+  AL2103: "Repeated text can consume additional startup bytes.",
+  AL3101: "The skill's availability cannot be established.",
+  AL3102: "Other skill loaders may reject this directory.",
+  AL3201: "A name alone may not identify the intended skill.",
+  AL3202: "The skill may be unavailable to a user or automatic invocation.",
+  AL4101: "A usable server definition cannot be inferred.",
+  AL5103: "Sharing this configuration may disclose sensitive information.",
+  AL5105: "Content behind this boundary was not inspected."
+};
 export function flag(scan: Scan, id: RuleId, location: Location, ...related: Location[]) {
-  const prefix = `${id}-${location.source}`;
+  const identity = scan.identities.get(location.source)!;
+  const prefix = `${id}-${identity.slot}`;
   const occurrence = (scan.occurrences.get(prefix) ?? 0) + 1;
   scan.occurrences.set(prefix, occurrence);
   const fingerprint = `${prefix}-${occurrence}`;
-  scan.findings.push({ id, ...catalog[id], locations: [location, ...related], fingerprint });
+  const binding = identity.persistent && related.every(loc => scan.identities.get(loc.source)?.persistent) ?
+    "fixed-slot" : "scan-only";
+  const finding: Finding = { id, ...catalog[id], locations: [location, ...related], fingerprint, binding, impact: impact[id],
+    confirmation: id === "AL2003" ? "Check the active client's project trust decision; do not infer it from project files." :
+      id === "AL2001" ? "Review session and managed overrides, then rerun explain setting:model for the same agent." :
+      "Review the listed locations privately and repeat the same audit after correction." };
+  const missing = id === "AL1004" && scan.sources.find(s => s.id === location.source && s.state === "missing");
+  if (missing) {
+    finding.title = "Missing SKILL.md";
+    finding.why = "The skill directory has no SKILL.md entry point.";
+    finding.impact = "The skill is undiscoverable from this directory.";
+    finding.remediation = "Add SKILL.md with provider-appropriate metadata or remove the unused directory.";
+    finding.docs = [docs[missing.agent].skills];
+  }
+
+  scan.findings.push(finding);
   if (catalog[id].severity === "error" || ["AL1003", "AL1004", "AL5105", "AL1101", "AL1102"].includes(id)) {
-    scan.gaps.add(catalog[id].title);
+    scan.gaps.add(finding.title);
+  }
+}
+
+export function finalizeIdentities(scan: Scan) {
+  for (const f of scan.findings) {
+    const prefix = f.fingerprint.slice(0, f.fingerprint.lastIndexOf("-"));
+    if (scan.occurrences.get(prefix)! > 1) f.binding = "scan-only";
+    if (f.binding === "scan-only") f.fingerprint = `${f.fingerprint}-scan`;
   }
 }

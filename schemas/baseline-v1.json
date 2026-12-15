@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AgentLens repository audit baseline v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "version", "coverage", "providers", "fingerprints"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "kind": { "const": "agentlens-baseline" },
+    "version": { "const": 1 },
+    "coverage": { "enum": ["none", "partial", "complete-for-declared-scope"] },
+    "providers": { "type": "array", "uniqueItems": true, "items": { "enum": ["claude", "codex"] } },
+    "fingerprints": {
+      "type": "array",
+      "maxItems": 3000,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^AL(?:100[1-4]|110[12]|200[13]|210[1-3]|310[12]|320[12]|4101|510[35])-[a-zA-Z0-9-]{1,120}$",
+        "not": { "pattern": "-scan$" }
+      }
+    }
+  }
+}

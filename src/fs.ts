@@ -104,7 +104,8 @@ export type Workspace = ReturnType<typeof workspace>;
 
 type Read = { text: string; bytes: number } | Skip | undefined;
 function same(a: Stats, b: Stats) {
-  return b.isFile() && b.nlink === 1 && a.dev === b.dev && a.ino === b.ino && a.size === b.size;
+  return b.isFile() && b.nlink === 1 && a.dev === b.dev && a.ino === b.ino && a.size === b.size &&
+    a.mtimeMs === b.mtimeMs;
 }
 export class SafeFS {
   private files = 0;
@@ -134,7 +135,9 @@ export class SafeFS {
     try {
       const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
       try {
-        if (!same(stat, fstatSync(fd))) return "unsafe";
+        // On Windows a read-only open can advance ctime, so compare it only within the descriptor lifetime.
+        const opened = fstatSync(fd);
+        if (!same(stat, opened)) return "unsafe";
         const data = Buffer.alloc(stat.size);
         let offset = 0;
         while (offset < data.length) {
@@ -142,7 +145,8 @@ export class SafeFS {
           if (!count) return "limit";
           offset += count;
         }
-        if (!same(stat, fstatSync(fd))) return "limit";
+        const after = fstatSync(fd);
+        if (!same(opened, after) || opened.ctimeMs !== after.ctimeMs) return "limit";
         return { text: new TextDecoder("utf-8", { fatal: true }).decode(data), bytes: stat.size };
       } finally {
         closeSync(fd);

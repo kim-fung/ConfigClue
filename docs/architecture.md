@@ -2,8 +2,9 @@
 
 The unit of work is a fresh local CLI scenario, not a reconstruction of a live
 conversation. AgentLens is a single Node ESM package. TypeScript checks the
-internal contracts; the public [report](../schemas/report-v1.json) and
-[policy](../schemas/policy-v1.json) schemas are draft-07 JSON Schema, tested
+internal contracts; the public [report](../schemas/report-v1.json),
+[policy](../schemas/policy-v1.json) and [baseline](../schemas/baseline-v1.json)
+contracts use draft-07 JSON Schema, tested
 locally. A schema URI is an identifier, not a runtime fetch.
 
 ## Pipeline
@@ -27,13 +28,20 @@ locally. A schema URI is an identifier, not a runtime fetch.
    fill missing input from a guessed default. `instructions.ts` preserves
    additive and first-per-level evidence, import edges and byte budgets.
    `inventory.ts` classifies skill candidates separately by agent and
-   records hook maps and server declarations, never handler contents.
+   records permission categories, hook event maps and server declarations,
+   never handler contents.
 5. `rules.ts` attaches stable checks and remediation to one or more locations.
    Only fixed labels, allowlisted models and structural facts enter the public
    IR (`ir.ts`, `redact.ts`). `report.ts` assembles these records, never
    serializing the discovery object, private lookup map or parsed documents.
    It compares by file identity within the scenario, not by prompt text or
-   command equality. `render.ts` formats that safe projection. The CLI alone
+   command equality. `policy.ts` validates explicit local files, applies
+   severity and suppression decisions, and compares eligible findings to the
+   prior baseline. No suppression changes discovery or repairs coverage.
+6. `render.ts` formats the safe projection. `html.ts` produces self-contained
+   documents with hash-authorized fixed assets; share mode constructs an
+   aggregate from the catalog rather than hiding detail rows. `sarif.ts`
+   projects fixed repository coordinates into SARIF 2.1.0. The CLI alone
    chooses stdout, stderr or the explicit output sink.
 
 ## Reading v1
@@ -43,10 +51,14 @@ locally. A schema URI is an identifier, not a runtime fetch.
 `via` records the referencing file and position for an expanded import.
 Locations are one-based parser line/column positions (UTF-16 code units
 where the JS parser reports offsets); a whole-file observation starts at
-1:1. For compound TOML tables the location can identify the enclosing
-declaration rather than an individual server or selector.
+1:1. `evidence` can point to the last matching skill selector, a higher
+personal skill or a server disable declaration. Simple TOML server headers,
+hook event tables and skill selector array headers have individual positions.
+Inline tables, escaped/dotted key variants and complex expressions may have
+only their enclosing declaration or file position. Syntax positions come
+from the parser, never from reformatting the input.
 
-`comparison[].count` lives under each provider side and counts eligible
+`comparison[].claude.count` and `comparison[].codex.count` count eligible
 candidates, not running processes or successfully loaded skills. Each
 side also records source IDs and separate disabled, invalid, shadowed,
 unknown and otherwise ineligible counts. A shared file is not shared
@@ -57,12 +69,38 @@ schemas, skill listing overhead and runtime state. Raw file size and
 project-budget contribution can differ.
 
 Findings sort by severity, confidence, rule, public path and position.
-Fingerprints use rule, provider-local source ordinal and within-source
-occurrence, not values, text, line numbers or hashes of secrets. They
-survive simple line drift. Adding/removing earlier sources or occurrences,
-changing ordering, user scope or launch directory can change them. Keep
-the same scenario when using `explain`; no persistent snapshot is stored.
-Reports omit the clock to make repeat runs reproducible.
+Source IDs join records within a single report and can move as files change.
+RC fingerprints instead use rule ID, provider, scope, depth, a fixed public
+discovery slot and an occurrence discriminator. They never encode a custom
+name, value, private hash or line offset. An unrelated valid file and line
+drift do not invalidate a fixed-slot finding. Opaque inputs, nested directory
+identities, imported-file observations and multiple same-rule occurrences
+in one slot are `scan-only`: `explain` can address each in this scenario,
+but they cannot be suppressed or treated as known on the next run.
+A fixed-slot exception applies to that rule at that site, not to particular
+file contents. Review it when the declaration changes.
+
+The v1 baseline is a new contract for the RC, not a previous audit report.
+It stores a discriminator, versions, coverage rank, providers with actual
+project files, and at most 3,000 eligible fingerprints. A lower rank or
+lost provider gates independently of finding severity. It cannot detect
+every scope change, e.g. different checkouts with the same provider set.
+CI must keep scenario and trust inputs fixed. Policy exceptions expire
+after their last UTC date. Reports omit timestamps; an exception crossing
+its expiry date is an intentional change in output.
+
+Detailed JSON keeps `schemaVersion: "1.0"`. The bundled schema accepts the
+older alpha shape as well as optional RC fields and new status values.
+Consumers using the old closed schema must update before reading RC output.
+Alpha fingerprints are not compatible waiver or baseline identifiers.
+
+SARIF uses static catalog descriptions and `partialFingerprints["agentlens/v1"]`.
+If the primary site cannot be safely located, a permitted related location
+may be shown with a qualifier. Otherwise `locations` is empty and
+`properties.unlocated` is true. This is a valid log, not a claim that a
+[code scanning host](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support)
+can display those results. No host-specific upload or deduplication is tested
+by local validation. See the [SARIF 2.1.0 specification](https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/sarif-v2.1.0-os.html).
 
 ## Decisions and exclusions
 
@@ -74,4 +112,5 @@ The staging tools are separate, are not packaged, and are never invoked
 by the CLI. Only the typed model scalar uses replacement semantics. No
 permissions evaluator, prose conflict detector, generic merge or
 cross-provider model mapping is implied. See [compatibility](compatibility.md)
-for evidence and [security](../SECURITY.md) for boundaries and limitations.
+for evidence, [security](../SECURITY.md) for boundaries and limitations and
+[ADR 001](adr/001-read-only-and-provider-scope.md) for explicit deferrals.

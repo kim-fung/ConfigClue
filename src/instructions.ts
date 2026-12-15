@@ -1,6 +1,6 @@
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { Discovery, Input, Layer, Site } from "./discovery.js";
-import { contains, validPart } from "./fs.js";
+import { contains, Usage, validPart } from "./fs.js";
 import { frontmatter } from "./frontmatter.js";
 import { at, entry, limits, type Agent, type Contribution, type Location, type Mode } from "./ir.js";
 import { docs, flag } from "./rules.js";
@@ -129,14 +129,24 @@ function ruleScope(d: Discovery, site: Site, text: string) {
   }
   if (!d.ws.file) return "conditional";
   const path = relative(site.scope === "user" ? d.ws.cwd : site.base, d.ws.file).split(sep).join("/");
+  let supported = true;
   for (const p of paths) {
-    if (p === path || p === "**/*" || p === "**" || p.endsWith("/**") && !p.slice(0, -3).includes("*") &&
-        path.startsWith(p.slice(0, -2))) return "matches";
-    const simple = /^([\w./-]*?)(\*\*\/)?\*\.([\w-]+)$/.exec(p);
+    const pattern = p.replace(/^\//, "");
+    if (pattern === "**/*" || pattern === "**") return "matches";
+    if (/^[\w./-]+$/.test(pattern)) {
+      if (pattern === path) return "matches";
+      continue;
+    }
+    if (/^[\w./-]+\/\*\*$/.test(pattern)) {
+      if (path.startsWith(pattern.slice(0, -2))) return "matches";
+      continue;
+    }
+    const simple = /^((?:[\w.-]+\/)*)(\*\*\/)?\*\.([\w-]+)$/.exec(pattern);
+    if (!simple) supported = false;
     if (simple && path.startsWith(simple[1]!) && path.endsWith("." + simple[3]) &&
         (simple[2] || !path.slice(simple[1]!.length).includes("/"))) return "matches";
   }
-  return "unknown";
+  return supported ? "outside" : "unknown";
 }
 
 export function claudeGuidance(d: Discovery) {
@@ -186,7 +196,7 @@ export function claudeGuidance(d: Discovery) {
   const fallback = !project.some(s => files.get(s)!.length);
   if (d.ws.file && contains(d.ws.cwd, d.ws.file)) {
     const parts = relative(d.ws.cwd, dirname(d.ws.file)).split(sep).filter(Boolean);
-    if (parts.length > 32) throw new RangeError("Target nesting");
+    if (parts.length > 32) throw new Usage("Choose a target within 32 directory levels.");
     let base = d.ws.cwd;
     for (const part of parts) {
       base = join(base, part);
@@ -216,6 +226,8 @@ export function claudeGuidance(d: Discovery) {
       if (input?.text === undefined) continue;
       const scope = ruleScope(d, site, input.text);
       if (scope === "unconditional" && !target) add(input, "always", "Unscoped project or user rule.", "selected");
+      else if (scope === "outside") add(input, "conditional", "Target does not match the supported paths.", "excluded", 0);
+      else if (scope === "unknown") add(input, "conditional", "Unsupported path expression; activation unknown.", "unsupported");
       else add(input, "conditional", scope === "matches" ? "Target matches a supported rule; activation depends on access." :
         "Path or access condition; activation unknown.", scope === "matches" ? "candidate" : "unknown");
     }

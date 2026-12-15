@@ -20,6 +20,16 @@ export function sourceLabel(source: Omit<Source, "path">, name: string) {
   if (source.kind === "skill") {
     return base + (source.agent === "claude" ? ".claude" : ".agents") + `/skills/${token}/SKILL.md`;
   }
+
   if (source.kind === "rule") return base + `.claude/rules/${token}.md`;
   return base + token;
+}
+
+// Use public discovery slots, never a digest of paths, keys or values.
+export function identity(s: Source, name: string) {
+  const slot = known.has(name) ? name.replaceAll(/[^a-z0-9]/gi, "-").replace(/^-/, "") : s.kind;
+  return {
+    slot: `${s.agent}-${s.scope}-${s.level}-${slot}${s.state === "missing" ? "-missing" : ""}`,
+    persistent: known.has(name) && s.level === 0 && s.kind !== "import" && s.scope !== "target"
+  };
 }

@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import Ajv from "ajv";
 import { frontmatter } from "../dist/frontmatter.js";
+import { SafeFS } from "../dist/fs.js";
 import { parseConfig } from "../dist/parse.js";
 
 const project = resolve(import.meta.dirname, "..");
@@ -46,7 +49,7 @@ function fixture(t) {
     assert.match(result.output[3], /^ready\nreads:\d+\n$/);
     assert.doesNotMatch(result.stdout + result.stderr, new RegExp(`${marker}|\\x1b|agentlens-test-`, "i"));
     assert.equal(result.status, code, result.stderr);
-    if (result.stderr) {
+    if (result.stderr && !result.stderr.includes("coverage regressed")) {
       assert.equal(code, 2);
       assert.equal(result.stdout, "");
     }
@@ -140,7 +143,7 @@ test("AC03/04 conditional fallback, nested overrides, target discovery and budge
 });
 
 test("F06 and F09 user-only selectors and an explicitly untrusted workspace", t => {
-  const { put, home, root, audit } = fixture(t);
+  const { put, home, root, audit, run } = fixture(t);
   const name = ".agents/skills/sample/SKILL.md";
   const file = put(name, skill("sample"));
   put(name, skill("sample"), home);
@@ -163,6 +166,7 @@ test("F06 and F09 user-only selectors and an explicitly untrusted workspace", t 
   assert.ok(result.sources.every(s => s.scope === "user"));
   assert.equal(trace(result, "model", "codex")[0].value, "gpt-5");
   assert.equal(result.context[0].bytes.always, 6);
+  assert.match(run([...compare, "--include-user"], 0, [], 160), /instructions: [^\n]+Codex project excluded: untrusted/);
 });
 
 test("AC05 skill namespaces, manual versus disabled, invalid, reserved, duplicate and repaired", t => {
@@ -304,4 +308,129 @@ test("AC10 policy, no coverage, paths, invalid combinations, widths and all comm
     assert.ok(output.split("\n").every(line => line.length <= width));
     assert.match(output, /AL1001/);
   }
+});
+
+test("RC01 count omitted instructions and explain an opaque missing skill separately", t => {
+  const { put, run, json } = fixture(t);
+  for (const level of ["", "a/", "a/b/", "a/b/c/", "a/b/c/d/"]) put(`${level}AGENTS.md`, `Level ${level}`);
+  put(`.claude/skills/${marker}/note.md`, "not the entry point");
+  put(".claude/skills/synced/SKILL.md", skill("reserved"));
+  const args = ["--cwd", "a/b/c/d"];
+  const summary = run([...compare, ...args]);
+  assert.match(summary, /\+2 more/);
+  assert.doesNotMatch(summary, /<level:2>\/AGENTS/);
+  assert.match(summary, /<level:4>\/AGENTS\.md/);
+  assert.match(run([...compare, ...args, "--verbose"]), /<level:2>\/AGENTS\.md/);
+  const report = json([...compare, ...args]);
+  const row = report.comparison.find(r => r.key === "skills");
+  assert.equal(row.claude.inactive.missing, 1);
+  assert.equal(row.claude.inactive.unsupported, 1);
+  const source = report.sources.find(s => s.state === "missing");
+  const explain = json(["explain", `source:${source.path}`, ...args]);
+  assert.equal(explain.findings[0].id, "AL1004");
+  assert.match(explain.findings[0].remediation, /Add SKILL\.md/);
+  assert.equal(explain.sources.length, 1);
+  assert.equal(trace(explain, "skills", "claude")[0].status, "undiscoverable");
+});
+
+test("RC01 the collapsed summary exposes a same-size leaf override in actual chain order", t => {
+  const { put, run } = fixture(t);
+  put("CLAUDE.md", "separate");
+  for (const [i, level] of ["", "a/", "a/b/", "a/b/c/"].entries()) put(`${level}AGENTS.md`, `body${i}`);
+  const args = [...compare, "--cwd", "a/b/c"];
+  const before = run(args);
+  put("a/b/c/AGENTS.override.md", "other");
+  const after = run(args);
+  assert.match(before, /<level:3>\/AGENTS\.md/);
+  assert.match(after, /AGENTS\.md, <level:1>\/AGENTS\.md, \.\.\. \(\+1 more\),\s+<level:3>\/AGENTS\.override\.md/);
+  assert.equal(after.match(/AGENTS(?:\.override)?\.md/g).length, 3);
+  assert.match(run([...args, "--verbose"]), /<level:2>\/AGENTS\.md,\s+<level:3>\/AGENTS\.override\.md/);
+});
+
+test("RC02 fingerprints survive unrelated insertions, whitespace and private renames", t => {
+  const { put, audit } = fixture(t);
+  put(local, "{?");
+  put("CLAUDE.md", `@missing.md @${marker}.md`);
+  const previous = audit([], 1).findings.map(f => f.fingerprint);
+  assert.equal(new Set(previous).size, 3);
+  put(model, "{}");
+  put(local, "\n\n{?");
+  put("CLAUDE.md", "\n@different.md\n@renamed.md");
+  assert.deepEqual(audit([], 1).findings.map(f => f.fingerprint), previous);
+  put(model, "{?");
+  assert.equal(new Set(audit([], 1).findings.map(f => f.fingerprint)).size, 4);
+});
+
+test("RC declaration locations, permissions inventory and honest target exclusions", t => {
+  const { put, audit, json } = fixture(t);
+  put(model, `{"permissions":{\n"deny":["${marker}"],\n"allow":["${marker}"]},"hooks":{\n"Stop":[],\n"SessionStart":[]}}`);
+  put(".mcp.json", '{"mcpServers":{\n"one":{"command":"hidden"},\n"two":{"command":"hidden"}}}');
+  put(toml, `# model = "ignored"\n  model = "gpt-5"\napproval_policy="on-request"\nsandbox_mode="${marker}"\n` +
+    `[mcp_servers.first]\ncommand="hidden"\n  [mcp_servers."second"]\nurl="hidden"`);
+  put(".claude/rules/t.md", '---\npaths: ["src/**/*.ts"]\n---\nbody');
+  const r = audit(["--target", "src/guide.md"]);
+  assert.deepEqual(trace(r, "hooks", "claude").map(c => c.location.line), [4, 5]);
+  assert.deepEqual(trace(r, "mcp", "claude").map(c => c.location.line), [2, 3]);
+  assert.deepEqual(trace(r, "mcp", "codex").map(c => [c.location.line, c.location.column]), [[5, 1], [7, 3]]);
+  assert.equal(trace(r, "model", "codex")[0].location.column, 3);
+  assert.equal(trace(r, "instructions", "claude")[0].status, "excluded");
+  assert.equal(trace(r, "sandbox_mode", "codex")[0].status, "unsupported");
+  assert.equal(trace(r, "approval_policy", "codex")[0].value, "on-request");
+  const permissions = json(["explain", "setting:permissions"]);
+  assert.deepEqual(trace(permissions, "permissions", "claude").map(c => c.location.line), [2, 3]);
+  assert.equal(permissions.entries[0].runtime, "unknown");
+});
+
+test("RC06 opening may change ctime, but a later descriptor mutation invalidates the read", t => {
+  const { put, root } = fixture(t);
+  const file = put("CLAUDE.md", "fixture");
+  const original = fs.fstatSync;
+  let calls = 0;
+  const stats = t.mock.method(fs, "fstatSync", fd => {
+    const result = original(fd);
+    result.ctimeMs = ++calls <= 3 ? 42 : 43;
+    return result;
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.deepEqual(new SafeFS().read(root, file), { text: "fixture", bytes: 7 });
+    assert.equal(new SafeFS().read(root, file), "limit");
+  } finally {
+    stats.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
+
+test("RC03 losing an entire provider fails the gate with otherwise complete coverage", t => {
+  const { put, audit, run, root } = fixture(t);
+  put(model, "{}");
+  const project = put(toml, 'model="gpt-5"');
+  run(["audit", "--format", "baseline", "--out", "base.json"]);
+  const saved = JSON.parse(readFileSync(join(root, "base.json")));
+  assert.deepEqual(saved.providers, ["claude", "codex"]);
+  rmSync(project);
+  const report = audit(["--baseline", "base.json", "--fail-on", "none"], 2);
+  assert.equal(report.coverage.status, "complete-for-declared-scope");
+  assert.equal(report.policy.coverageRegression, true);
+});
+
+test("RC03/04 opaque skill replacements and repeated declarations cannot inherit a waiver", t => {
+  const { put, audit, root, run } = fixture(t);
+  const unused = put(".claude/skills/first/README.md", "placeholder");
+  put("CLAUDE.md", "@a.md @b.md");
+  const initial = audit();
+  assert.equal(initial.findings.length, 3);
+  assert.ok(initial.findings.every(f => f.binding === "scan-only"));
+  run(["audit", "--format", "baseline", "--out", "base.json"]);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, "base.json"))).fingerprints, []);
+  rmSync(unused);
+  rmSync(dirname(unused), { recursive: true });
+  put(".claude/skills/second/README.md", "placeholder");
+  const now = audit(["--baseline", "base.json", "--fail-on", "warning"], 1);
+  assert.equal(now.policy.newFindings, 3);
+  const fingerprint = initial.findings.find(f => f.id === "AL1004").fingerprint;
+  put("policy.json", JSON.stringify({ schemaVersion: "1.0", suppressions: [
+    { fingerprint, reason: "manual review", expires: "2099-01-01" }
+  ] }));
+  run(["audit", "--config", "policy.json"], 2);
 });

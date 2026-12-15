@@ -1,6 +1,6 @@
 import type { Finding } from "./rules.js";
 
-export const tool = { name: "agentlens", version: "0.1.0-alpha.1" };
+export const tool = { name: "agentlens", version: "0.2.0-rc.1" };
 export const limits = {
   files: 1000, fileBytes: 524288, totalBytes: 20971520, directoryEntries: 1000,
   importDepth: 32, claudeHops: 4, parseDepth: 32, nodes: 10000, references: 1000
@@ -12,7 +12,7 @@ export type FailOn = "none" | "warning" | "error";
 export type Kind = "settings" | "instruction" | "rule" | "import" | "skill" | "mcp" | "hooks";
 export type Mode = "always" | "conditional" | "on-demand" | "inventory";
 export type Status = "selected" | "shadowed" | "unknown" | "invalid" | "disabled" |
-  "manual-only" | "undiscoverable" | "candidate" | "excluded" | "truncated";
+  "manual-only" | "undiscoverable" | "candidate" | "excluded" | "truncated" | "unsupported";
 export interface Point { line: number; column: number }
 export interface Location extends Point { source: string }
 export interface Source {
@@ -23,19 +23,20 @@ export interface Source {
   scope: "user" | "project" | "shared" | "local" | "target";
   level: number;
   bytes: number;
-  state: "read" | "invalid" | "skipped";
+  state: "read" | "invalid" | "skipped" | "missing";
   via?: Location;
 }
 export interface Contribution {
   location: Location;
   status: Status;
   reason: string;
+  evidence?: Location;
   value?: string;
   bytes?: number;
 }
 export interface Entry {
   agent: Agent;
-  key: "model" | "instructions" | "skills" | "mcp" | "hooks";
+  key: "model" | "instructions" | "skills" | "mcp" | "hooks" | "permissions" | "approval_policy" | "sandbox_mode";
   strategy: "scalar" | "concatenate" | "first-per-level" | "inventory";
   activation: Mode;
   runtime: "unknown";
@@ -58,6 +59,7 @@ export interface Scan {
   entries: Entry[];
   findings: Finding[];
   occurrences: Map<string, number>;
+  identities: Map<string, { slot: string; persistent: boolean }>;
   gaps: Set<string>;
 }
 export const start: Point = { line: 1, column: 1 };

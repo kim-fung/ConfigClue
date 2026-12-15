@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0-rc.1 - unpublished
+
+- Add portable offline HTML, an aggregate-only share report, repository
+  SARIF 2.1.0, explicit policy overrides and a new-findings baseline.
+- Distinguish omitted sources, missing manifests and inactive declarations.
+  Trace hook events, permission-list categories and supported Codex settings.
+  Show explicit distrust at the affected instruction comparison.
+- Replace ordinal-derived fingerprints. Regenerate baselines and review
+  waivers: opaque or ambiguous matches are now scan-only. Report v1 adds
+  evidence, impact, confirmation and policy fields; old reports are not inputs.
+- Strengthen the dependency lock to SHA-512 and reject changed descriptors
+  without classifying routine Windows first-open timestamps as unsafe.
+
 ## 0.1.0-alpha.1 - unpublished
 
 - Explain local model precedence and compare static Claude Code and Codex

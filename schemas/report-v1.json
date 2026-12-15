@@ -13,6 +13,15 @@
     "command": { "enum": ["audit", "compare", "explain", "demo", "rules"] },
     "redactionMode": { "const": "default" },
     "exitCode": { "enum": [0, 1, 2] },
+    "policy": {
+      "type": "object", "additionalProperties": false,
+      "required": ["suppressed", "expired", "newFindings", "coverageRegression", "baseline"],
+      "properties": {
+        "suppressed": { "$ref": "#/definitions/count" }, "expired": { "$ref": "#/definitions/count" },
+        "newFindings": { "$ref": "#/definitions/count" }, "coverageRegression": { "type": "boolean" },
+        "baseline": { "type": "boolean" }
+      }
+    },
     "rules": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/rule" } },
     "scenario": {
       "type": "object", "additionalProperties": false,
@@ -55,7 +64,7 @@
           "path": { "type": "string", "minLength": 1 },
           "scope": { "enum": ["project", "shared", "local", "user", "target"] },
           "level": { "$ref": "#/definitions/count" }, "bytes": { "$ref": "#/definitions/count" },
-          "state": { "enum": ["read", "skipped", "invalid"] }, "via": { "$ref": "#/definitions/location" }
+          "state": { "enum": ["read", "skipped", "invalid", "missing"] }, "via": { "$ref": "#/definitions/location" }
         }
       }
     },
@@ -73,7 +82,8 @@
               "type": "object", "additionalProperties": false, "required": ["location", "status", "reason"],
               "properties": {
                 "location": { "$ref": "#/definitions/location" },
-                "status": { "enum": ["selected", "shadowed", "unknown", "invalid", "disabled", "manual-only", "undiscoverable", "candidate", "excluded", "truncated"] },
+                "evidence": { "$ref": "#/definitions/location" },
+                "status": { "enum": ["selected", "shadowed", "unknown", "invalid", "disabled", "manual-only", "undiscoverable", "candidate", "excluded", "truncated", "unsupported"] },
                 "reason": { "type": "string" }, "value": { "type": "string" }, "bytes": { "$ref": "#/definitions/count" }
               }
             }
@@ -133,7 +143,10 @@
     "not": { "required": ["rules"] },
     "if": { "properties": { "command": { "enum": ["compare", "demo"] } } },
     "then": { "required": ["comparison"] },
-    "else": { "not": { "required": ["comparison"] } }
+    "else": {
+      "if": { "properties": { "command": { "const": "explain" } } },
+      "then": { "not": { "required": ["comparison"] } }
+    }
   },
   "definitions": {
     "agent": { "enum": ["claude", "codex"] },
@@ -141,7 +154,7 @@
     "count": { "type": "integer", "minimum": 0 },
     "doc": { "type": "string", "pattern": "^https://(code\\.claude\\.com|learn\\.chatgpt\\.com|agentskills\\.io)/" },
     "strings": { "type": "array", "items": { "type": "string" } },
-    "key": { "enum": ["model", "instructions", "skills", "mcp", "hooks"] },
+    "key": { "enum": ["model", "instructions", "skills", "mcp", "hooks", "permissions", "approval_policy", "sandbox_mode"] },
     "view": {
       "type": "object", "additionalProperties": false, "required": ["sources", "count", "inactive"],
       "properties": {
@@ -165,7 +178,10 @@
       "required": ["id", "severity", "confidence", "title", "why", "remediation", "risk", "baseline", "docs"],
       "properties": {
         "id": { "type": "string", "pattern": "^AL\\d{4}$" },
-        "fingerprint": { "type": "string", "pattern": "^AL\\d{4}-(claude|codex)\\d+-\\d+$" },
+        "fingerprint": { "type": "string", "pattern": "^AL\\d{4}-[a-zA-Z0-9-]{1,120}$" },
+        "suppressed": { "type": "boolean" }, "isNew": { "type": "boolean" },
+        "binding": { "enum": ["fixed-slot", "scan-only"] },
+        "impact": { "type": "string" }, "confirmation": { "type": "string" },
         "severity": { "enum": ["error", "warning", "info"] },
         "confidence": { "enum": ["high", "conditional", "heuristic"] },
         "title": { "type": "string" }, "why": { "type": "string" }, "remediation": { "type": "string" },

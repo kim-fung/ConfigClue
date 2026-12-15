@@ -18,12 +18,13 @@ function selectors(d: Discovery, layers: Layer[]) {
       continue;
     }
     if (!Array.isArray(skills.config)) continue;
-    for (const item of skills.config) {
+    for (const [index, item] of skills.config.entries()) {
+      const location = at(source, config.point("skills", index));
       if (!table(item) || typeof item.enabled !== "boolean" || ("path" in item) === ("name" in item)) {
-        flag(d.scan, "AL1002", loc);
+        flag(d.scan, "AL1002", location);
         break;
       }
-      const base = { location: loc, enabled: item.enabled };
+      const base = { location, enabled: item.enabled };
       if (filled(item.name)) list.push({ ...base, name: item.name });
       else if (filled(item.path) && isAbsolute(item.path)) list.push({ ...base, path: item.path });
       else d.scan.gaps.add("Unsupported skill selector; use a name or absolute SKILL.md path");
@@ -59,15 +60,17 @@ export function skills(d: Discovery, agent: Agent, layers: Layer[], sites: Site[
       }
       if (!folder.isDirectory()) continue;
       const input = d.input(site, "skill", file);
-      if (!input) {
-        d.scan.gaps.add("Undiscoverable skill directory: no SKILL.md");
+      if (!input) continue;
+      const { source, text, path } = input;
+      if (text === undefined) {
+        if (source.state === "missing") contributions.push({ location: at(source), status: "undiscoverable",
+          reason: "Missing SKILL.md; add an entry point to this skill directory." });
         continue;
       }
-      const { source, text, path } = input;
-      if (text === undefined) continue;
       const meta = frontmatter(text);
       const location = at(source, meta?.point("name"));
       let status: Status = "candidate";
+      let evidence: Location | undefined;
       let reason = site.scope === "target" ? "Nested skill; discovery depends on file access." :
         "Skill body is only used on demand.";
       if (agent === "claude" && /^(synced|anthropic-skills)$/i.test(folder.name)) {
@@ -83,6 +86,7 @@ export function skills(d: Discovery, agent: Agent, layers: Layer[], sites: Site[
         const name = filled(data.name) ? data.name : folder.name;
         if (agent === "codex" && name !== folder.name) flag(d.scan, "AL3102", location);
         const selector = controls.findLast(s => s.name === name || !!s.path && relative(s.path, path) === "");
+        evidence = selector?.location;
         if (selector?.enabled === false) {
           status = "disabled";
           reason = "Last matching Codex selector disables this skill if applied.";
@@ -90,14 +94,17 @@ export function skills(d: Discovery, agent: Agent, layers: Layer[], sites: Site[
         } else if (agent === "claude" && data["disable-model-invocation"] === true) {
           status = data["user-invocable"] === false ? "disabled" : "manual-only";
           reason = "Automatic invocation disabled; user visibility is separate.";
-          flag(d.scan, "AL3202", at(source, meta.point("disable-model-invocation")));
+          evidence = at(source, meta.point("disable-model-invocation"));
+          flag(d.scan, "AL3202", evidence);
         } else if (agent === "claude" && data["user-invocable"] === false) {
           reason = "Hidden from the user menu; model invocation is separate.";
-          flag(d.scan, "AL3202", at(source, meta.point("user-invocable")));
+          evidence = at(source, meta.point("user-invocable"));
+          flag(d.scan, "AL3202", evidence);
         }
         const higher = personal.get(folder.name);
         if (higher) {
           status = "shadowed";
+          evidence = higher;
           reason = "A personal Claude skill has this directory name; no automatic fallback assumed.";
           flag(d.scan, "AL3201", location, higher);
         } else if (status !== "disabled") {
@@ -107,7 +114,7 @@ export function skills(d: Discovery, agent: Agent, layers: Layer[], sites: Site[
         }
         if (agent === "claude" && site.scope === "user") personal.set(folder.name, location);
       }
-      contributions.push({ location, status, reason, bytes: meta?.bodyBytes ?? 0 });
+      contributions.push({ location, status, reason, evidence, bytes: meta?.bodyBytes ?? 0 });
     }
   }
   if (contributions.length) d.scan.entries.push(entry(agent, "skills", "inventory", "on-demand", docs[agent].skills, contributions));
@@ -120,13 +127,58 @@ function serverValid(value: unknown) {
   if (byCommand && !filled(value.command) || !byCommand && !filled(value.url)) return false;
   return !("args" in value) || Array.isArray(value.args) && value.args.every(a => typeof a === "string");
 }
+
+export function accessSettings(d: Discovery, agent: Agent, layers: Layer[]) {
+  for (const { source, config } of layers) {
+    if (!config) continue;
+    const { data, point } = config;
+    if (agent === "claude" && "permissions" in data) {
+      const permissions = data.permissions;
+      const contributions: Contribution[] = [];
+      if (table(permissions)) {
+        for (const field of ["deny", "ask", "allow"]) {
+          if (!Object.hasOwn(permissions, field)) continue;
+          const location = at(source, point("permissions", field));
+          const values = permissions[field];
+          if (Array.isArray(values) && values.every(filled)) {
+            contributions.push({ location, status: "candidate",
+              reason: `${field}: ${values.length} declared. Matching deny precedes ask and allow; no action evaluated.` });
+          } else {
+            flag(d.scan, "AL1002", location);
+            contributions.push({ location, status: "invalid", reason: `Expected a ${field} list of strings.` });
+          }
+        }
+        if (!contributions.length) contributions.push({ location: at(source, point("permissions")), status: "unsupported",
+          reason: "No supported permission list. Modes and policy decisions are outside scope." });
+      } else {
+        const location = at(source, point("permissions"));
+        flag(d.scan, "AL1002", location);
+        contributions.push({ location, status: "invalid", reason: "Expected a permission map." });
+      }
+      d.scan.entries.push(entry(agent, "permissions", "inventory", "inventory", "https://code.claude.com/docs/en/permissions", contributions));
+    }
+    if (agent === "codex") for (const key of ["approval_policy", "sandbox_mode"] as const) {
+      if (!(key in data)) continue;
+      const choices = key === "approval_policy" ? ["on-request", "never"] : ["read-only", "workspace-write", "danger-full-access"];
+      const value = choices.find(choice => choice === data[key]);
+      d.scan.entries.push(entry(agent, key, "inventory", "inventory", docs.codex.settings, [{
+        location: at(source, point(key)), status: value ? "candidate" : "unsupported", value,
+        reason: value ? "Declaration only. Requirements, profiles and session controls may restrict it." :
+          "Outside the supported scalar subset; no permission decision inferred."
+      }]));
+    }
+  }
+}
+
 export function extensions(d: Discovery, agent: Agent, layers: Layer[]) {
   const mcp: Contribution[] = [];
   const hooks: Contribution[] = [];
-  const disabled = new Set<string>();
+  const disabled = new Map<string, Location>();
   if (agent === "claude") for (const layer of layers) {
     const names = layer.config?.data.disabledMcpjsonServers;
-    if (Array.isArray(names)) for (const name of names) if (filled(name)) disabled.add(name);
+    if (Array.isArray(names) && layer.config) for (const name of names) {
+      if (filled(name)) disabled.set(name, at(layer.source, layer.config.point("disabledMcpjsonServers")));
+    }
   }
   const sites = d.sites(agent);
   const extra = agent === "claude" ? sites.filter(s => s.scope !== "user").map(s => d.config(s, ".mcp.json", "mcp")) :
@@ -136,10 +188,19 @@ export function extensions(d: Discovery, agent: Agent, layers: Layer[]) {
     const { source, config: { data, point } } = layer;
     if (source.kind !== "mcp" && ("hooks" in data || source.kind === "hooks")) {
       const location = at(source, point("hooks"));
-      const valid = table(data.hooks);
-      if (!valid) flag(d.scan, "AL1002", location);
-      if (!valid || table(data.hooks) && Object.keys(data.hooks).length) {
-        hooks.push({ location, status: valid ? "candidate" : "invalid", reason: "Hook map inventory only; no handlers executed." });
+      if (!table(data.hooks)) {
+        flag(d.scan, "AL1002", location);
+        hooks.push({ location, status: "invalid", reason: "Expected a hooks map." });
+      } else if (Object.keys(data.hooks).length > limits.directoryEntries) {
+        flag(d.scan, "AL1004", location);
+      } else {
+        for (const [event, groups] of Object.entries(data.hooks)) {
+          const loc = at(source, point("hooks", event));
+          const valid = Array.isArray(groups);
+          if (!valid) flag(d.scan, "AL1002", loc);
+          hooks.push({ location: loc, status: valid ? "candidate" : "invalid",
+            reason: "Event declaration only; matchers, handlers and runtime order not evaluated." });
+        }
       }
     }
     const key = agent === "claude" ? "mcpServers" : "mcp_servers";
@@ -157,11 +218,11 @@ export function extensions(d: Discovery, agent: Agent, layers: Layer[]) {
       continue;
     }
     for (const [name, server] of definitions) {
-      const loc = agent === "claude" ? at(source, point(name)) : location;
+      const loc = at(source, point(key, name));
       const valid = serverValid(server) && !(agent === "codex" && table(server) && "enabled" in server && typeof server.enabled !== "boolean");
       if (!valid) flag(d.scan, "AL4101", loc);
       const off = agent === "claude" ? disabled.has(name) : table(server) && server.enabled === false;
-      mcp.push({ location: loc, status: !valid ? "invalid" : off ? "disabled" : "candidate",
+      mcp.push({ location: loc, status: !valid ? "invalid" : off ? "disabled" : "candidate", evidence: disabled.get(name),
         reason: off ? "A disable declaration was observed; runtime state unknown." :
           "Server declaration only; availability and approval unknown." });
     }

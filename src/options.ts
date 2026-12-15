@@ -1,16 +1,17 @@
 import { parseArgs } from "node:util";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
-import { absolute, SafeFS, Usage, workspace } from "./fs.js";
+import { absolute, contains, SafeFS, Usage, workspace } from "./fs.js";
 import { agents, type Agent, type Command, type FailOn } from "./ir.js";
-import { parseConfig } from "./parse.js";
+import { readBaseline, readPolicy } from "./policy.js";
 
 const string = { type: "string" } as const;
 const bool = { type: "boolean" } as const;
 const options = {
   cwd: string, target: string, agent: { ...string, multiple: true }, agents: string,
   "include-user": bool, format: string, out: string, overwrite: bool, "fail-on": string,
-  "strict-coverage": bool, config: string, verbose: bool, "no-color": bool, help: bool, version: bool
+  "strict-coverage": bool, config: string, verbose: bool, "no-color": bool, help: bool, version: bool,
+  share: bool, baseline: string, ci: bool
 } as const;
 export const help = `AgentLens - offline configuration inspector
 Usage: agentlens <command> [options]
@@ -21,13 +22,20 @@ Usage: agentlens <command> [options]
   rules [ALid]                 Describe supported checks
   demo                         Run the packaged scenario
 
-Selectors: ALid, fingerprint, setting:model, source:<relative-path>
+Selectors: ALid, fingerprint, setting:<key>, source:<relative-path>
   --cwd <directory>            Launch directory instead of path
   --target <file>              Scenario file, not a new cwd
   --agent claude|codex         Repeat to include both
   --include-user               Add known user locations
   --config <file.json>         Explicit local policy v1
-  --format text|json           Default: text
+  --format text|json           All commands; default text
+  --format html --out <file>   Offline audit or demo report
+  --share                      Aggregate HTML only
+  --format sarif               Repository audit, SARIF 2.1.0
+  --format baseline --out <file.json>
+                               Save repository audit fingerprints
+  --baseline <file.json>       Gate new findings and coverage loss
+  --ci                         Reject user scope and suppressions
   --out <file> [--overwrite]   Write instead of stdout
   --fail-on error|warning|none Default: error
   --strict-coverage            Incomplete coverage exits 2
@@ -47,19 +55,6 @@ function argumentsFor(args: string[]) {
 function isFail(value: unknown): value is FailOn {
   return value === "none" || value === "error" || value === "warning";
 }
-function policy(fs: SafeFS, root: string, cwd: string, path?: string) {
-  if (path === undefined) return {};
-  const bad = new Usage("Expected an in-project JSON policy v1 with only failOn and strictCoverage.");
-  if (!path.endsWith(".json")) throw bad;
-  const file = fs.read(root, absolute(cwd, path));
-  if (!file || typeof file === "string") throw bad;
-  const parsed = parseConfig(file.text, "json");
-  if ("id" in parsed) throw bad;
-  const { schemaVersion, failOn, strictCoverage, ...rest } = parsed.data;
-  if (schemaVersion !== "1.0" || Object.keys(rest).length || failOn !== undefined && !isFail(failOn) ||
-      strictCoverage !== undefined && typeof strictCoverage !== "boolean") throw bad;
-  return { failOn, strictCoverage };
-}
 export function parseOptions(args: string[], fs: SafeFS) {
   const { values: v, positionals, tokens } = argumentsFor(args);
   const seen = new Set<string>();
@@ -74,10 +69,21 @@ export function parseOptions(args: string[], fs: SafeFS) {
   }
   if (command !== "audit" && command !== "compare" && command !== "demo" &&
       command !== "rules" && command !== "explain") throw new Usage("Choose a command. See --help.");
+  const format = v.format ?? "text";
   if (positionals.length > 2 || argument === "" || (argument && ["compare", "demo"].includes(command)) ||
-      command === "explain" && !argument || v.overwrite && !v.out || v.format && !["json", "text"].includes(v.format) ||
+      command === "explain" && !argument || v.overwrite && !v.out ||
+      !["json", "text", "html", "sarif", "baseline"].includes(format) ||
       v["fail-on"] && !isFail(v["fail-on"])) throw new Usage("Invalid arguments. See --help.");
-  const output = { json: v.format === "json", out: v.out, overwrite: !!v.overwrite, verbose: !!v.verbose };
+  if (format === "html" && (!v.out || command !== "audit" && command !== "demo") || v.share && format !== "html") {
+    throw new Usage("HTML requires audit or demo and --out. Use --share only with HTML.");
+  }
+  if ((v.ci || v.baseline || format === "baseline" || format === "sarif") && (command !== "audit" || v["include-user"])) {
+    throw new Usage("CI, baseline and SARIF require audit without --include-user.");
+  }
+  if (format === "baseline" && (!v.out?.endsWith(".json") || v.baseline)) {
+    throw new Usage("Write a baseline with --out <file.json> and no --baseline input.");
+  }
+  const output = { format, share: !!v.share, out: v.out, overwrite: !!v.overwrite, verbose: !!v.verbose };
   if (command === "rules") {
     if ([...seen].some(k => !["format", "out", "overwrite", "verbose", "no-color"].includes(k))) {
       throw new Usage("Rules does not inspect a project.");
@@ -95,11 +101,15 @@ export function parseOptions(args: string[], fs: SafeFS) {
   if (v.agent && selected.length !== v.agent.length) throw new Usage("Choose distinct supported agents.");
   const input = demo ? fileURLToPath(new URL("../demo/", import.meta.url)) : command === "audit" ? argument : undefined;
   const ws = workspace(v.cwd ?? input, v.target, demo);
-  const config = policy(fs, ws.root, ws.cwd, v.config);
-  const failOn = v["fail-on"] ?? config.failOn ?? "error";
+  if (format === "baseline" && v.out && !contains(ws.root, absolute(process.cwd(), v.out))) {
+    throw new Usage("Choose a baseline destination inside the project.");
+  }
+  const policy = readPolicy(fs, ws.root, ws.cwd, v.config, !!v.ci);
+  const baseline = v.baseline ? readBaseline(fs, ws.root, ws.cwd, v.baseline) : undefined;
+  const failOn = v["fail-on"] ?? policy.failOn ?? "error";
   if (!isFail(failOn)) throw new Usage("Invalid failure threshold.");
   return { action: "scan", command: command satisfies Command, ws, selected, explicitAgents: !!v.agent, includeUser: !!v["include-user"],
-    selector: command === "explain" ? argument : undefined, failOn,
-    strictCoverage: v["strict-coverage"] ?? config.strictCoverage ?? false, ...output } as const;
+    selector: command === "explain" ? argument : undefined, failOn, policy, baseline,
+    strictCoverage: v["strict-coverage"] ?? policy.strictCoverage ?? false, ...output } as const;
 }
 export type Options = Extract<ReturnType<typeof parseOptions>, { action: "scan" }>;

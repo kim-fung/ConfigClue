@@ -12,7 +12,8 @@ export function frontmatter(text: string) {
   const end = /^---[ \t]*(?:\r?\n|$)/m.exec(after);
   if (!end || end.index > 16384) return;
   const raw = after.slice(0, end.index);
-  if (raw.split("\n").length > 256 || (raw.match(/[[{]/g)?.length ?? 0) > limits.parseDepth) return;
+  if (Buffer.byteLength(raw) > 16384 || raw.split("\n").length > 256 ||
+      (raw.match(/[[{]/g)?.length ?? 0) > limits.parseDepth) return;
   try {
     const doc = parseDocument(raw, { schema: "core", resolveKnownTags: false, prettyErrors: false, logLevel: "silent" });
     if (doc.errors.length || doc.warnings.length) return;

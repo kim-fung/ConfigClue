@@ -1,6 +1,6 @@
 {
   "name": "agentlens",
-  "version": "0.1.0-alpha.1",
+  "version": "0.2.0-rc.1",
   "private": true,
   "description": "Offline configuration provenance inspector for Claude Code and Codex",
   "license": "UNLICENSED",
@@ -24,7 +24,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test test/cli.test.mjs",
+    "lint": "node tools/staging/hygiene.mjs",
+    "test": "npm run build && node --test test/cli.test.mjs test/html.test.mjs test/sarif.test.mjs test/policy.test.mjs",
     "bench": "node tools/staging/check.mjs --bench",
     "prepack": "npm run build"
   },
