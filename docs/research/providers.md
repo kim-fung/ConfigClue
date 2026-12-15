@@ -4,7 +4,7 @@
 one working directory (CWD), ordinary checkout, built-in defaults unless a
 case says otherwise. Not an IDE, SDK, cloud session, resumed session, linked
 worktree, or a model's actual response. These are independent expectations, not
-a list of implemented AgentLens features. See the [shared cases](cases.md) and
+a list of implemented ConfigClue features. See the [shared cases](cases.md) and
 [competitor review](comparison.md).
 
 | Publisher | Version anchor (release date, UTC) | Evidence boundary |

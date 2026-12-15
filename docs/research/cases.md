@@ -6,25 +6,30 @@ defines the oracle; the [comparison](comparison.md) distinguishes source
 predictions from execution. These are diagnostic questions, not a target
 score or proof of what a model would do.
 
-**Replay AgentLens only.** From the checkout root with a reviewed local
-build already in `dist` and Node 24, run `node docs/research/replay.mjs`.
+**Replay ConfigClue only.** Use a trusted checkout of
+[kimttfung/ConfigClue](https://github.com/kimttfung/ConfigClue) and Node 24.
+For `configclue@0.2.0-rc.2`, follow the [local build instructions](../../README.md#try-it-locally)
+first. From the checkout root, run `node docs/research/replay.mjs`. No
+registry install is needed. Use the CLI, guard, and replay script from the
+same revision; historical build results are not RC2 observations.
 The [replay script](replay.mjs) creates disposable trees, prints a digest of
 the CLI modules, runs the 20 JSON inspections below, and removes each tree.
 Read `scope/status:bytes` per contribution; F01 also prints the source map,
 and F11 prints the MCP summary alongside the underlying declarations.
-Its guard checks for blocked operations and sentinel leaks; it does **not**
-grade the semantic answers. Compare its output to the table manually.
+The script checks the reported tool name and version against the local
+manifest, guard events and sentinel leaks. It does **not** grade the
+semantic answers. Compare its output to the table manually.
 
 ## Annotated walkthrough: F01
 
 Use the same `repo` directory and fresh process for each question. With the
-local AgentLens CLI already built and available as `agentlens`, run from the
-F01 `repo` directory:
+local ConfigClue executable available as `configclue` from the reviewed
+archive, run from the F01 `repo` directory in the isolated environment below:
 
 ```text
-agentlens explain setting:model --agent claude --format json
-agentlens explain setting:model --agent codex --format json
-agentlens compare --agents claude,codex --format json
+configclue explain setting:model --agent claude --format json
+configclue explain setting:model --agent codex --format json
+configclue compare --agents claude,codex --format json
 ```
 
 1. **Why did the shared model lose?** Both Claude files set `model` on line

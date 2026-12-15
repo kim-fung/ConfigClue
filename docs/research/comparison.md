@@ -1,7 +1,7 @@
 # Does explaining a configuration add anything?
 
 **2026-12-14: a narrower case than "another linter."** In [F01](cases.md)
-AgentLens traced the selected **and displaced** Claude model to the same key
+the original alpha traced the selected **and displaced** Claude model to the same key
 in two files, then showed a different Codex source and a different instruction
 chain for the same launch directory. That combination is worth testing with
 users. The name `explain`, source attribution, path applicability, duplicate
@@ -9,9 +9,34 @@ detection and cumulative Codex budget checks are **not** novel in this sample.
 The review does not establish market uniqueness or that people will keep the
 tool.
 
+## ConfigClue RC2 replay
+
+**2026-12-14, Windows, Node 24.22.3.** The [current harness](replay.mjs)
+produced 20 guarded JSON reports across the [16 synthetic cases](cases.md)
+using the local `configclue@0.2.0-rc.2` working build. Its CLI module
+SHA-256 was `f357d8fa5189442911c0ed927d0542566b900cdddd0e5670539c8b54e5056ac4`
+before and after replay. Each report matched the package name and version;
+no guard or sentinel failure was observed.
+
+F01 retained Claude's local `opus` and shadowed shared `sonnet`. F06 left
+the project skill eligible and the user copy disabled. F09 excluded the
+untrusted Codex project. F11 retained one disabled server per provider,
+distinct from F01's empty MCP inventory; the Claude entry also pointed to
+the disabling evidence. F12 now exposed two Claude permission contributions
+as **candidates**, not a permission verdict. F13 reported two syntax errors
+and partial coverage. F08 still left the lower project document unknown.
+This checks the local CLI only. It does not rerun the proxy study, execute
+external tools or certify the packaged release.
+
 ## What was actually compared
 
-- **Observed 2026-12-14:** [local AgentLens replay](replay.mjs), Windows,
+The comparison matrix below predates the ConfigClue rename. The alpha identified itself
+as `agentlens`. Reproduce its observations with the
+[original harness](https://github.com/kimttfung/ConfigClue/blob/710d60ac0d5aca0224e04698069b4db53cff4bb6/docs/research/replay.mjs)
+and guard at the same commit. For the current CLI, use the
+[ConfigClue replay instructions](cases.md) instead.
+
+- **Observed 2026-12-14:** local alpha replay, Windows,
   Node 24.22.3, revision `710d60ac0d5aca0224e04698069b4db53cff4bb6`.
   All 14 local CLI modules matched the TypeScript output for that revision.
   SHA-256 of sorted CLI module names and bytes, each NUL-terminated:
@@ -20,7 +45,7 @@ tool.
   reports. Review the individual contributions, not just the summary count.
   The child process had a fresh environment and synthetic home, Node read
   permissions for the checkout and case, no write grant, and the
-  [acceptance guard](../../tests/acceptance/guard.cjs) on common network,
+  [alpha acceptance guard](https://github.com/kimttfung/ConfigClue/blob/710d60ac0d5aca0224e04698069b4db53cff4bb6/tests/acceptance/guard.cjs) on common network,
   worker and subprocess APIs. No guard or sentinel failure was observed.
   This is not system-wide monitoring or validation of an installed package.
 - **Static comparison, not executed:** for each pinned competitor, read the
@@ -52,7 +77,7 @@ doesn't answer whether the file was found.
 The first exploratory build was unpinned. The previous guarded build had
 module digest `4a95c54cc1133734070cc5242fee7c1ffcbc2e68c5b517b938cb56a23f5f18d2`.
 Both guarded replays used the same synthetic corpus and restrictions. The
-AgentLens column in the main matrix describes only the final 20 reports.
+alpha column in the main matrix describes only the final 20 alpha reports.
 
 | Case | Exploratory build | Previous guarded build | Final guarded replay (`710d60a`) |
 | --- | --- | --- | --- |
@@ -84,13 +109,13 @@ the remaining links are the source and test evidence for that column.
 ## Same-input findings
 
 Every row uses the [independent oracle](cases.md#independent-expected-results).
-Only the **AgentLens** column is an observation. Other columns are **source
+Only the **alpha** column is an observation. Other columns are **source
 predictions** assuming ordinary readable fixture files, default checks and no
 ignores. `?` = no answer established for that question in the reviewed paths,
 not a negative feature claim. In D, `present` or `missing` refers only to
 `agents-md-exists` at `repo`, not a provider selection or overall grade.
 
-| Case | AgentLens observed | A: agentfile | B: AgentDoctor | C: Agent Lint | D: agentlint |
+| Case | Alpha observed (`710d60a`) | A: agentfile | B: AgentDoctor | C: Agent Lint | D: agentlint |
 | --- | --- | --- | --- | --- | --- |
 | F01 model and switch | Both Claude declarations at 2:3 retained in the summary's source list, local selected; Codex 1:1, trust unknown. Instruction sources 2 vs 1; manual-only vs candidate skill. | Reads both JSON files, but `REPORTED_SETTINGS_KEYS` omits `model`. Recognizes manual-only and generic skill roots. | AD012 groups both `outline` names; AD014 notices local file. | Validates local JSON and project TOML; paired model trace ? | Present; short-file warning. |
 | F02 launch vs target | 3 Claude launch inputs plus a candidate only with target; Codex 2 selected docs in both runs, nearer model selected. | Hierarchical regular and local docs; `context` is path-oriented. | Root docs match `detect_agent_file`; nested paths differ from those keys. | Recursive selection chooses app override; also evaluates subdirectory chains. | Present, independent of target. |
@@ -127,7 +152,7 @@ host, executable discovery found no Docker, Podman or nerdctl launcher, no
 Cargo toolchain and no local launchers for these four tools. A matching
 executable name would not have established a reviewed build. The CLI
 manifests below identify entry points or direct dependencies, **not** a
-reviewed dependency closure. The AgentLens Node guard is not containment
+reviewed dependency closure. The ConfigClue Node guard is not containment
 for third-party code, native executables or build scripts. Neither an empty
 home nor an offline package-manager flag closes that gap.
 

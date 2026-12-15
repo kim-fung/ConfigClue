@@ -1,4 +1,4 @@
-// Research only: run the already-built local AgentLens CLI, never a provider or competitor.
+// Research only: run the already-built local ConfigClue CLI, never a provider or competitor.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -10,6 +10,8 @@ const project = resolve(import.meta.dirname, "..", "..");
 const dist = join(project, "dist");
 const guard = join(project, "tests", "acceptance", "guard.cjs");
 const cases = JSON.parse(readFileSync(join(import.meta.dirname, "cases.json"), "utf8"));
+const { name, version } = JSON.parse(readFileSync(join(project, "package.json"), "utf8"));
+assert.equal(name, "configclue", "Expected a ConfigClue checkout");
 
 function buildId() {
   const hash = createHash("sha256");
@@ -20,7 +22,7 @@ function buildId() {
 }
 
 function replay(id, { cwd, target, files }) {
-  const base = mkdtempSync(join(realpathSync(tmpdir()), "agentlens-research-"));
+  const base = mkdtempSync(join(realpathSync(tmpdir()), "configclue-research-"));
   try {
     const repo = join(base, "repo");
     const home = join(base, "home");
@@ -59,15 +61,16 @@ function replay(id, { cwd, target, files }) {
         env: {
           HOME: home, USERPROFILE: home, TEMP: base, TMP: base, TMPDIR: base,
           CODEX_HOME: join(home, ".codex"), CLAUDE_CONFIG_DIR: join(home, ".claude"),
-          AGENTLENS_QA_GUARD: JSON.stringify({ root: base, forbidden: include ? [] : [home] })
+          CONFIGCLUE_QA_GUARD: JSON.stringify({ root: base, forbidden: include ? [] : [home] })
         }
       });
       if (result.error) throw result.error;
       assert.match(result.output[3], /^ready\nreads:\d+\n$/, `${id}: check guard`);
       assert([0, 1].includes(result.status), `${id}: unexpected exit ${result.status}`);
-      assert(!/fixture-never-run|fixture-opaque-arg|agentlens-research-/.test(result.stdout + result.stderr),
+      assert(!/fixture-never-run|fixture-opaque-arg|configclue-research-/.test(result.stdout + result.stderr),
         `${id}: possible fixture data leak`);
       const report = JSON.parse(result.stdout);
+      assert(report.tool?.name === name && report.tool.version === version, `${id}: rebuild the local ConfigClue CLI`);
       assert.equal(report.exitCode, result.status);
       const sources = new Map(report.sources.map(s => [s.id, s]));
       const entries = report.entries.map(({ agent, key, contributions }) => {
@@ -95,6 +98,6 @@ function replay(id, { cwd, target, files }) {
 }
 
 const before = buildId();
-console.log(process.platform, process.version, "CLI modules SHA-256", before);
+console.log(`${name}@${version}`, process.platform, process.version, "CLI modules SHA-256", before);
 for (const [id, row] of Object.entries(cases)) replay(id, row);
 assert.equal(buildId(), before, "CLI changed during replay; discard this run");
