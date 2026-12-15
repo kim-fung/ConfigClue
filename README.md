@@ -1,7 +1,4 @@
-<h1 align="center">
-  <img src="docs/branding/configclue.svg" width="78" height="78" alt=""><br>
-  ConfigClue
-</h1>
+<h1 align="center"><img src="docs/branding/configclue.svg" width="78" height="78" alt=""><br>ConfigClue</h1>
 <p align="center">
   <strong>Know what your AI agent is configured to see.</strong><br>
   Inspect, debug, and optimize your AI agent configuration.<br>
