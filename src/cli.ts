@@ -21,7 +21,8 @@ function main() {
   if (report.command !== "rules" && options.format === "html") data = renderHtml(report, options.share);
   else if (report.command !== "rules" && options.format === "sarif") data = renderSarif(report) + "\n";
   else if (report.command !== "rules" && options.format === "baseline") data = JSON.stringify(createBaseline(report)) + "\n";
-  else data = (options.format === "json" ? JSON.stringify(report) : render(report, options.verbose, width)) + "\n";
+  else if (options.format === "json") data = JSON.stringify(report) + "\n";
+  else data = render(report, options.verbose, width, options.action === "scan" ? options.followUp : undefined) + "\n";
   if (options.out) fs.write(options.out, options.overwrite, data);
   else process.stdout.write(data);
   if (report.command !== "rules" && report.policy.coverageRegression) {
