@@ -141,7 +141,8 @@ function sandbox(base) {
     }
     function uninstall() {
       npm(['uninstall', '--no-package-lock', name]);
-      check(!existsSync(pkg) && !existsSync(shim), 'package or shim survived uninstall');
+      const shims = ['', '.cmd', '.ps1'].map((ext) => join(modules, '.bin', `agentlens${ext}`));
+      check(!existsSync(pkg) && !shims.some(existsSync), 'package or shim survived uninstall');
     }
     return { run, uninstall, manifest, pkg };
   }
@@ -203,12 +204,25 @@ async function main() {
     console.log(`${offline ? 'Local archive' : 'AC12/17 HTTP 200'}, ${bytes.length} bytes, SHA-256 ${sha256(bytes)}`);
     const cli = ctx.installCli();
     console.log(`AC11 installed on ${process.platform}/${process.arch}, Node ${process.version}`);
+    let before;
     try {
       runCases({ ...ctx, ...cli, check, reason, links: flags.includes('--links') });
+      before = cli.run(ctx.home, ['demo', '--format', 'json']);
     } finally {
       cli.uninstall();
       console.log('AC17 offline uninstall removed installed package and command shim');
     }
+    const restored = sandbox(mkdtempSync(join(base, 'restore-')));
+    writeFileSync(restored.archive, localArchive(ctx.archive, checksum), { flag: 'wx' });
+    const second = restored.installCli();
+    try {
+      const after = second.run(restored.home, ['demo', '--format', 'json']);
+      check(before.status === 0 && after.status === 0 && JSON.parse(after.stdout).command === 'demo' &&
+        before.stdout === after.stdout, 'AC17 clean reinstallation did not reproduce demo JSON');
+    } finally {
+      second.uninstall();
+    }
+    console.log('AC17 reverified digest, restored from empty slot, reproduced demo JSON, removed second install');
   } finally {
     rmSync(base, { recursive: true, force: true, maxRetries: 3 });
   }
