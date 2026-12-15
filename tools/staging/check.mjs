@@ -105,6 +105,7 @@ function pack() {
   assert.deepEqual(info.bundled.sort(), dependencies);
   const required = new Set([
     'package.json', 'README.md', 'SECURITY.md', 'LICENSE', 'docs/branding/configclue.svg',
+    'docs/release/demo.svg', 'docs/branding/compare.svg',
     'dist/cli.js', 'schemas/policy-v1.json', 'schemas/report-v1.json', 'schemas/baseline-v1.json',
     'demo/.claude/settings.json', 'demo/.claude/settings.local.json', 'demo/.codex/config.toml',
     'demo/.claude/skills/outline/SKILL.md', 'demo/.agents/skills/check/SKILL.md',

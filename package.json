@@ -19,6 +19,8 @@
     "LICENSE",
     "SECURITY.md",
     "docs/branding/configclue.svg",
+    "docs/release/demo.svg",
+    "docs/branding/compare.svg",
     "demo/.claude/settings.json",
     "demo/.claude/settings.local.json",
     "demo/.claude/skills/outline/SKILL.md",

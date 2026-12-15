@@ -7,8 +7,9 @@ An absent result is a release risk, not a pass.
 
 ![Installed demo: Claude's local opus overrides shared sonnet at line 2, column 3 of each file. Runtime selection is unknown.](demo.svg)
 
-This excerpt comes from `configclue demo --verbose` at 80 columns, installed
-from the [RC2 rehearsal package](controls.md#configclue-rc2-rehearsal).
+This colorized excerpt groups the two declarations from `configclue demo --verbose`
+and shows their shared explanation once. The original 80-column run used
+the [RC2 rehearsal package](controls.md#configclue-rc2-rehearsal).
 The synthetic scenario has nine sources and two findings. The local
 `.claude/settings.local.json` selects `opus` over `sonnet` in
 `.claude/settings.json` among inspected files only. Use the live stage's

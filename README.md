@@ -1,84 +1,122 @@
+<h1 align="center">
+  <img src="docs/branding/configclue.svg" width="78" height="78" alt=""><br>
+  ConfigClue
+</h1>
 <p align="center">
-  <img src="docs/branding/configclue.svg" width="78" height="78" alt="">
-</p>
-<h1 align="center">ConfigClue</h1>
-<p align="center">
-  <strong>Know what your AI agent is configured to see.</strong>
-</p>
-<p align="center">
+  <strong>Know what your AI agent is configured to see.</strong><br>
   Inspect, debug, and optimize your AI agent configuration.<br>
   One command. Claude Code and Codex.
 </p>
 <p align="center">
-  <strong>Planned npm command — not yet published</strong><br>
-  <code>npx configclue audit</code>
+  <strong><a href="#try-it-locally">Local quickstart</a></strong> ·
+  <a href="#compare-guidance">Compare</a> ·
+  <a href="#trace-a-project">Explain</a> ·
+  <a href="#local-policy-and-ci">CI</a>
 </p>
-<p align="center"><a href="#try-it-locally">Local quickstart</a></p>
 
-**Why did the local model override the shared one? Why does Codex see
-different instructions from Claude Code?** ConfigClue traces a setting to
-its source files and compares the two CLIs for the same launch directory.
-It works offline, without telemetry or launching either agent.
+<p align="center">
+  <img src="docs/release/demo.svg" width="760" alt="Terminal excerpt from configclue demo --verbose. Shared sonnet is shadowed by local opus, both at line 2, column 3.">
+</p>
 
-**ConfigClue 0.2.0-rc.2 is available from source only.** The package
-and executable are both named `configclue`. The npm package remains
-private and unpublished. No account or cloud service is required.
+**Why `opus`?** In the demo, Claude Code's local setting at
+`.claude/settings.local.json:2:3` overrides `sonnet` at
+`.claude/settings.json:2:3`. Editing only the shared file leaves `opus`
+selected. A live session may have other overrides.
+
+<p align="center">Offline scans · Read-only by default · No telemetry</p>
 
 ## Try it locally
 
-**Use the checkout or local archive below, not a registry install.**
-The former npm name `agentlens` belongs to an unrelated package.
+**Source only · not published to npm**
 
-Use Node.js 22 or later and npm in a trusted checkout. Building requires
-the pinned dependencies; scanning and the installed demo need no network.
+Use Node.js 22+ and npm in a trusted ConfigClue checkout. Only the dependency
+install may need network access. The synthetic demo never reads your project
+or launches an agent.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
 npm run build
-node dist/cli.js demo
-node dist/cli.js demo --format html --out demo.html
+node dist/cli.js demo --verbose
 ```
 
-Open `demo.html` locally. The interactive report shows `opus` selected
-above the shadowed `sonnet` declaration, both at line 2, column 3.
-Filter findings by provider and severity, follow the source trace and
-compare startup and on-demand bytes. No browser opens automatically.
-For a reproducible preview and capture, see the
-[local release and preview instructions](https://github.com/kimttfung/ConfigClue/blob/main/docs/release/staging.md).
+To isolate the model decision, run
+`node dist/cli.js explain setting:model --agent claude --cwd demo`.
+The **AL2001** finding points to both declarations.
 
-To install the actual executable, run `npm pack` in this checkout. In a
-separate local npm project, substitute the absolute path to the resulting
-archive (use native paths in PowerShell):
+<details>
+<summary><strong>Install the CLI from a local archive</strong> · 0.2.0-rc.2</summary>
+
+**Planned npm command — not yet published:** `npx configclue audit`.
+The package remains private. Don't install by registry name. The former
+name `agentlens` belongs to an unrelated package.
+
+Run `npm pack` in this checkout. In a separate local npm project, substitute
+the absolute path to the archive (use native paths in PowerShell):
 
 ```sh
 npm install --offline --ignore-scripts --no-audit --no-fund --no-save /path/to/configclue-0.2.0-rc.2.tgz
 npm exec --offline -- configclue demo
 ```
 
-All runtime parsers are bundled. The examples below assume your installed
-`configclue` bin is on `PATH`; otherwise prefix it with `npm exec --offline --`
-from the installation project. Remove with `npm uninstall --offline --ignore-scripts configclue`.
+All runtime parsers are bundled. To remove the local installation, run
+`npm uninstall --offline --ignore-scripts configclue`.
 
-The packaged demo has two intentional model declarations. Its Claude
-`.claude/settings.json:2:3` sets `sonnet`; `.claude/settings.local.json:2:3`
-sets `opus`. **AL2001** explains why `opus` is selected *among those files*.
-Codex has a separate TOML layer and instruction chain. The demo never scans
-your current directory. To explore its files from the source checkout,
-run `node dist/cli.js explain setting:model --agent claude --cwd demo`.
+</details>
+
+## Compare guidance
+
+In the same demo project, `CLAUDE.md` and one import are eligible for
+Claude Code. For Codex, only `AGENTS.md` is eligible, assuming project
+trust. The two instruction lists share **zero files**.
+
+<p align="center">
+  <img src="docs/branding/compare.svg" width="760" alt="Offline report excerpt. Claude Code has two eligible instruction sources and 102 startup bytes. Codex has one source and 60 startup bytes.">
+</p>
+
+Generate the full inspector from the checkout:
+
+```sh
+node dist/cli.js demo --format html --out demo.html
+```
+
+Open `demo.html` locally to filter findings, compare providers and follow
+each source to its line and column. Nothing opens automatically.
+The bars measure UTF-8 input bytes, not tokens or final prompt size.
+Startup guidance totals 102 bytes for Claude Code and 60 for Codex.
+On-demand skill bodies add 31 and 38 bytes respectively when used.
+
+[Local preview and recovery guide](https://github.com/kimttfung/ConfigClue/blob/main/docs/release/staging.md)
 
 ## Trace a project
+
+The examples assume `configclue` is on your `PATH`. For a local npm
+install, prefix them with `npm exec --offline --` from the installation
+project. If you built from source, use the absolute path to the CLI
+when working in another project: `node /absolute/path/to/ConfigClue/dist/cli.js audit`.
+
+**Find a setting and its overrides.** Start in the project directory:
 
 ```sh
 configclue audit
 configclue explain setting:model --agent claude
-configclue explain AL2001 --agent claude
-configclue explain source:.claude/settings.json --agent claude
+```
+
+**Compare a nested directory.** `--cwd` sets the launch directory.
+`--target` tests a file path inside it without changing that directory
+or claiming the file was opened.
+
+```sh
 configclue compare --agents claude,codex --cwd packages/api
 configclue compare --agents claude,codex --cwd packages/api --target src/index.ts --verbose
+```
+
+<details>
+<summary><strong>More selectors, rule lookups and scope options</strong></summary>
+
+```sh
+configclue explain AL2001 --agent claude
+configclue explain source:.claude/settings.json --agent claude
 configclue rules AL2101
-configclue audit --format json --out report.json
-configclue audit --format html --out report.html
-configclue audit --format html --share --out summary.html
 ```
 
 - **Audit** accepts a directory or `--cwd`, not both. By default the report
@@ -91,41 +129,45 @@ configclue audit --format html --share --out summary.html
   Use `setting:permissions` for Claude permission-list inventory or
   `setting:approval_policy` and `setting:sandbox_mode` for Codex declarations.
   These do not predict whether an action will be allowed.
-- **Compare** shows instruction, skill, server and hook inventories and model
-  declarations side by side. Equal counts do not mean equal contents.
-  `--target` is a file relative to and within `--cwd`, not a launch directory.
-  A potential match does not prove the file was accessed. For long chains,
-  default text lists the first two sources and the last, with the number
-  omitted between them; `--verbose`
-  includes all of them. Missing, invalid, unsupported and disabled skills
-  are not eligible candidates.
+- **Compare** covers instructions, skills, MCP servers, hooks and model
+  declarations. Equal counts do not mean equal contents. Long chains show
+  the first two sources, the number omitted and the last source. Use
+  `--verbose` to see all of them. Missing, invalid, unsupported and disabled
+  skills are not eligible candidates.
 - **Rules** describes the 18 checks and manual review steps. **Demo** runs
   the same adapters against fixed synthetic inputs. Neither accepts personal
   or project scope flags. `--help` and `--version` do not scan.
+
+</details>
+
+### Export a report
+
+```sh
+configclue audit --format json --out report.json
+configclue audit --format html --out report.html
+configclue audit --format html --share --out summary.html
+```
 
 Plain text is the default (no color, including with `--no-color`). Use
 `--verbose` for the full trace or `--format json` for the [v1 schema](schemas/report-v1.json).
 Only `--out` writes, relative to the invoking process. Existing files require
 `--overwrite` and a safe, non-input destination. No fixes are applied.
 
-**HTML is local, not a hosted service.** `audit` and `demo` require `--out`
-for HTML. The full report includes redacted evidence, not a capture of
-model input. Its filters need JavaScript; the findings and trace do not.
-`--share` works only with HTML and produces a separate, script-free summary
-with coverage, aggregate counts and known rule IDs. It does not post the
-report or include per-source details. Review even aggregate reports before
-sharing.
+For HTML, `audit` and `demo` require `--out`. The full report's filters
+need JavaScript; its findings and trace do not. **`--share` is HTML-only.**
+It builds a separate, script-free summary of coverage, counts and known rule
+IDs without source details. Nothing is uploaded. Review it before sharing.
 
 ## Interpreting results
 
-`selected` is a **conditional static projection**, not the live model.
-Unknown trust, session flags, policy, plugins and unsupported fields can
-change behavior. A higher malformed layer leaves lower candidates unknown.
-Activation is startup, conditional, on demand or inventory only. Context
-counts are UTF-8 input bytes, **not tokens, cost or final prompt size**.
-Paths use fixed names and opaque labels; `<level:1>` is the first directory
-below the project root. No raw instruction text, commands or custom names
-are printed. Reports still expose structure and counts.
+**Selected** means among the inspected files. Trust, session flags, policy,
+plugins and unsupported fields can change behavior. A malformed higher
+layer leaves lower candidates **unknown**. The trace distinguishes startup,
+conditional, on-demand and inventory-only entries.
+
+**Paths are redacted.** `<level:1>` means the first directory below the
+project root. Reports omit raw instructions, commands and custom names,
+but still expose structure and counts.
 
 Coverage is `none` (no supported files), `partial` (inspection gaps), or
 `complete-for-declared-scope`, never proof that everything is configured.
@@ -139,6 +181,20 @@ before using it. No account file, auth store or environment override is read.
 | 2 | Invalid invocation, operational failure, baseline coverage loss or `--strict-coverage` with partial/no coverage. |
 
 ## Local policy and CI
+
+```sh
+configclue audit --format baseline --out base.json --fail-on none
+configclue audit --ci --baseline base.json --fail-on warning
+configclue audit --ci --format sarif --out findings.sarif
+```
+
+Save a [baseline](schemas/baseline-v1.json) inside the project. Repeat
+the same scenario to gate only new findings. Losing coverage or a previously
+inspected agent exits **2**, even with `--fail-on none`. Baselines and
+SARIF are repository-only. `--ci` rejects personal scope and suppressions.
+
+<details>
+<summary><strong>Policy example, exceptions and CI behavior</strong></summary>
 
 Operational errors go to stderr. `--config policy.json` explicitly selects an
 in-project JSON file relative to the launch directory. Only the keys in this
@@ -159,22 +215,13 @@ be downgraded. Optional `suppressions` is an array of up to 1,000 objects:
 each requires one exact `fingerprint`, a private nonblank `reason` (up to
 256 characters) and `expires` (`YYYY-MM-DD`, inclusive UTC). Suppressed
 findings stay labeled in local reports but do not gate. Expired exceptions
-are counted and ignored. `--ci` rejects suppressions and personal scope.
+are counted and ignored.
 Review policy changes separately; an untrusted policy can change the gate.
 
-```sh
-configclue audit --format baseline --out base.json --fail-on none
-configclue audit --ci --baseline base.json --fail-on warning
-configclue audit --ci --format sarif --out findings.sarif
-```
-
-Baseline and SARIF are repository-only `audit` modes, without
-`--include-user`. Save the [baseline](schemas/baseline-v1.json) inside
-the project. Read it relative to the launch directory. Use the same checkout
-and scenario: this is not a portable identity for a repository. At most
-3,000 unique fixed-slot fingerprints are retained. Only new findings gate;
-losing a previously inspected agent or dropping from complete to partial
-or none, or partial to none, exits 2 regardless of `--fail-on`.
+Read the baseline relative to the launch directory. Use the same checkout:
+this is not a portable identity for a repository. At most 3,000 unique
+fixed-slot fingerprints are retained. Coverage falls when complete becomes
+partial or none, or partial becomes none.
 Opaque, nested or repeated findings marked `scan-only` cannot be suppressed
 or matched across runs and are always treated as new. Do not reuse alpha IDs.
 
@@ -182,6 +229,8 @@ SARIF 2.1.0 includes unsuppressed results. Only actual fixed, root-relative
 files receive artifact URIs. Private-path results remain in the log without
 a fabricated location and may not appear in a code-scanning UI. No upload
 or network call is performed.
+
+</details>
 
 ## Upgrading from RC1
 

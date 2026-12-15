@@ -1,18 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 880 376" width="880" height="376">
-  <title id="title">ConfigClue demo: Claude model precedence</title>
-  <desc id="desc">ConfigClue inspected nine synthetic sources and reported two findings. Local settings select opus over the shared sonnet at line 2, column 3 in each file. The runtime model is unknown.</desc>
-  <rect width="880" height="376" rx="14" fill="#10251f"/>
-  <g font-family="Consolas, 'Liberation Mono', monospace" font-size="19" fill="#f2f7f5" xml:space="preserve">
-    <text x="30" y="44" fill="#9ae4cf">$ configclue demo --verbose</text>
-    <path d="M30 64H850" stroke="#496960"/>
-    <text x="30" y="98">ConfigClue 0.2.0-rc.2 | demo</text>
-    <text x="30" y="129">Coverage: complete-for-declared-scope | 9 sources | 2 findings</text>
-    <text x="30" y="160">Static scenario: claude, codex | runtime unknown</text>
-    <text x="30" y="191">...</text>
-    <text x="30" y="222">claude / model (scalar, inventory)</text>
-    <text x="30" y="253" fill="#ffe0a1">  shadowed sonnet at .claude/settings.json:2:3</text>
-    <text x="30" y="284">  Local overrides shared, then user.</text>
-    <text x="30" y="315" fill="#a1f7bd" font-weight="bold">  selected opus at .claude/settings.local.json:2:3</text>
-    <text x="30" y="346">  Local overrides shared, then user.</text>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" width="760" height="288" viewBox="0 0 760 288">
+  <title id="title">ConfigClue terminal excerpt: why Claude Code selects opus</title>
+  <desc id="desc">In the synthetic demo, the local model setting overrides the shared setting. Both declarations start at line 2, column 3. The live model is unknown.</desc>
+  <rect x="1" y="1" width="758" height="286" rx="16" fill="#101318" stroke="#394150" stroke-width="2"/>
+  <path d="M2 49V17Q2 2 17 2H743Q758 2 758 17V49Z" fill="#1B1F27"/>
+  <path d="M2 49H758" stroke="#313744"/>
+  <path d="M28 18L36 25L28 32M41 32H51" fill="none" stroke="#60D5CD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="system-ui, sans-serif" font-size="19" font-weight="600">
+    <text x="64" y="32" fill="#F4F5F7">ConfigClue</text>
+    <text x="732" y="32" text-anchor="end" fill="#B4BDCD">Demo excerpt</text>
+  </g>
+  <g font-family="Consolas, 'Liberation Mono', monospace" font-size="23" fill="#F4F5F7">
+    <text x="28" y="92" font-size="26" font-weight="bold"><tspan fill="#60D5CD">$ </tspan>configclue demo --verbose</text>
+    <text x="28" y="132" fill="#A9B0BF">claude / model (scalar, inventory)</text>
+    <text x="28" y="174"><tspan fill="#FFC373" font-weight="bold">shadowed sonnet</tspan><tspan fill="#A9B0BF"> at </tspan>.claude/settings.json:2:3</text>
+    <text x="28" y="212"><tspan fill="#60D5CD" font-weight="bold">selected opus</tspan><tspan fill="#A9B0BF"> at </tspan>.claude/settings.local.json:2:3</text>
+    <text x="28" y="257" fill="#C5CCDA">Local overrides shared, then user.</text>
   </g>
 </svg>
