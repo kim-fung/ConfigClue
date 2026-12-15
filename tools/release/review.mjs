@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const candidate = '0.2.0-rc.2';
@@ -18,6 +18,62 @@ const allowedPaths = {
 };
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+// npm generates these shims for the bundled YAML executable, not from tar entries.
+const yamlShims = new Set(process.platform === 'win32'
+  ? ['node_modules/.bin/yaml', 'node_modules/.bin/yaml.cmd', 'node_modules/.bin/yaml.ps1']
+  : ['node_modules/.bin/yaml']);
+
+export function installedPayload(base, paths) {
+  const expected = new Set(paths);
+  assert(expected.size > 0 && expected.size === paths.length, 'Empty or duplicate package manifest');
+  const directories = new Set();
+  for (const path of expected) {
+    const parts = path.split('/');
+    assert(parts.every(s => s && s !== '.' && s !== '..' && !/[\\:\0]/.test(s)), 'Invalid package manifest path');
+    for (let i = 1; i < parts.length; i++) directories.add(parts.slice(0, i).join('/'));
+  }
+  const bundledYaml = expected.has('node_modules/yaml/bin.mjs');
+  if (bundledYaml) directories.add('node_modules/.bin');
+  const files = new Map();
+  function walk(dir, prefix) {
+    for (const name of readdirSync(dir)) {
+      const relative = prefix + name;
+      const path = join(dir, name);
+      const stat = lstatSync(path);
+      if (bundledYaml && !expected.has(relative) && yamlShims.has(relative)) {
+        const shim = process.platform === 'win32'
+          ? stat.isFile() && stat.nlink === 1
+          : stat.isSymbolicLink() && readlinkSync(path) === '../yaml/bin.mjs';
+        assert(shim, 'Unexpected YAML shim type or target');
+        continue;
+      }
+      if (stat.isDirectory()) {
+        assert(directories.has(relative), 'Unexpected installed package directory');
+        walk(path, `${relative}/`);
+        continue;
+      }
+      assert(stat.isFile() && stat.nlink === 1, 'Package contains a link or non-regular entry');
+      assert(expected.has(relative), 'Unexpected installed package file');
+      files.set(relative, sha256(readFileSync(path)));
+    }
+  }
+  try {
+    assert(lstatSync(base).isDirectory(), 'Expected a regular package directory');
+    walk(base, '');
+  } catch (error) {
+    if (error instanceof assert.AssertionError) throw error;
+    throw new Error('Cannot read installed package inventory');
+  }
+  assert.equal(files.size, expected.size, 'Missing installed package file');
+  const pairs = [...files.keys()].sort().map(name => [name, files.get(name)]);
+  return sha256(JSON.stringify(pairs));
+}
+
+export function verifyPayload(actual, expected) {
+  assert(typeof expected === 'string' && /^[a-f0-9]{64}$/.test(expected), 'Invalid reference payload SHA-256');
+  assert(actual === expected, 'Installed payload SHA-256 differs from reference');
+}
 
 export function reviewBundles(paths) {
   for (const [name, digest] of Object.entries(allowedPaths)) {

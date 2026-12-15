@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  smoke:
+  reference:
     if: >-
       github.repository_id == '1497025641' &&
       github.actor == github.repository_owner &&
@@ -38,6 +38,32 @@ jobs:
          github.event.pull_request.user.login == github.repository_owner &&
          github.event.pull_request.user.id == github.repository_owner_id)
       )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      payload: ${{ steps.reference.outputs.payload }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+          token: ''
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - id: reference
+        name: Record installed payload from this revision
+        shell: bash
+        run: |
+          node tools/staging/check.mjs | tee "$RUNNER_TEMP/reference.json"
+          node -p '"payload=" + require(process.env.RUNNER_TEMP + "/reference.json").payloadSha256' >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: reference
+    # A rerun of a failed matrix cell can reuse a successful reference job.
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -62,5 +88,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
-      - run: node --test tools/staging/serve.test.mjs
-      - run: node tools/staging/check.mjs
+      - run: node --test tools/staging/serve.test.mjs tools/release/review.test.mjs
+      - name: Compare installed payload with Ubuntu reference
+        env:
+          CONFIGCLUE_EXPECTED_PAYLOAD_SHA256: ${{ needs.reference.outputs.payload }}
+        run: node tools/staging/check.mjs --compare

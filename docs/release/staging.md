@@ -27,7 +27,7 @@ npm run typecheck
 npm run lint
 npm run build
 npm test
-node --test tools/staging/serve.test.mjs
+node --test tools/staging/serve.test.mjs tools/release/review.test.mjs
 node tools/staging/check.mjs --guarded
 node tools/staging/check.mjs --stage
 ```
@@ -38,7 +38,9 @@ RC2 acceptance with link tests. It intentionally rejects other versions.
 The file-only run does not cover HTTP. Repeat against the live URL for release evidence.
 `--bench` adds load measurements; `--stage` also saves the actual archive,
 transcript, JSON and evidence in a new `configclue-stage-*` directory under
-the operating system's temporary directory. Nothing is published. Review exit
+the operating system's temporary directory. Nothing is published. This is
+not [npm registry staging](controls.md#local-staging-is-not-npm-staging),
+which can immediately publish a public placeholder. Review exit
 status and every `load[].pass` before sign-off. A performance miss returns 1
 and retains the measurements for diagnosis. Failed integrity or installation
 checks stop before producing a candidate.
@@ -61,6 +63,36 @@ separately from the `/configclue.tgz` link. The last argument to the server is
 the **bundle** digest, not the package digest. A null revision means the
 checkout was dirty or changed: do not claim a commit identifies those bytes.
 Rebuild from clean source before release.
+
+## Installed payload parity
+
+Every run checks the first clean install and the empty-slot recovery install
+against the validated `npm pack --json` file list. `payloadSha256` is SHA-256
+of compact UTF-8 `JSON.stringify` output for pairs
+`[relativeName, lowercaseSha256OfFileBytes]`, sorted by name in JavaScript
+string order. Names are relative to the installed `configclue` package,
+joined with `/` on every OS. File bytes are read as binary: no newline,
+encoding, case, whitespace or Unicode normalization. The check covers the
+CLI, demo, documentation, schemas, license, manifests and bundled dependencies.
+Missing, additional, unreadable, linked or non-regular payload files fail.
+
+The surrounding install slot (including npm's consumer metadata and
+top-level bin shims) is not part of the package. Inside it, the only
+non-manifest exceptions are npm's generated `node_modules/.bin/yaml`
+link to `../yaml/bin.mjs` on POSIX, or ordinary `yaml`, `yaml.cmd` and
+`yaml.ps1` shims in that directory on Windows. The actual bundled YAML
+entry point is included. Separately, the smoke test runs the installed
+ConfigClue shim. File modes, timestamps, archive order and compression are
+not content; the raw `.tgz` `sha256` and npm `integrity` still identify
+and protect the exact distribution bytes. The preview bundle digest also
+covers its other files. None of the three scopes substitutes for another.
+
+To compare an independent build of the **same revision**, set
+`CONFIGCLUE_EXPECTED_PAYLOAD_SHA256` to its trusted reference's
+`payloadSha256`, then run `node tools/staging/check.mjs --compare`.
+The check requires exactly 64 lowercase hexadecimal characters. A missing,
+invalid or different digest fails the run. Stop promotion and investigate;
+never rewrite a candidate or normalize its files to make it pass.
 
 ## Access, privacy and operations
 
@@ -213,9 +245,12 @@ requires the owner to verify sufficient included
 minutes and a zero-spend limit and explicitly confirm that gate. The checkbox
 does not enforce billing settings. If uncertain, **do not dispatch**.
 
-Nine cells cover Node 22/24/26 on Linux, Windows and macOS. At most three run
-at once; timeout is ten minutes per job. Each builds and tests its own
-package; do not assume byte equality between platforms. No cache, artifact
+The owner-gated Ubuntu/Node 24 reference job builds and tests an offline
+install from the same workflow revision. Only its installed payload digest
+passes to the nine Node 22/24/26 cells on Linux, Windows and macOS. Each
+cell independently builds and installs, requires an exact payload match and
+retains its own raw archive hash in the log. At most three cells run at
+once; timeout is ten minutes per job. No cache, artifact
 upload, publishing, user credentials or secrets. The built-in checkout token
 has only `contents: read` and is not persisted. No token is passed to Node
 setup. Reviewed the official release refs, verified commit signatures and

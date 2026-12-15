@@ -9,14 +9,14 @@ import { cpus, release, tmpdir, totalmem } from 'node:os';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
-import { candidate, reviewBundles, reviewInstall, reviewPackage, sha256 } from '../release/review.mjs';
+import { candidate, installedPayload, reviewBundles, reviewInstall, reviewPackage, sha256, verifyPayload } from '../release/review.mjs';
 import { benchmark } from './benchmark.mjs';
 import { loadBundle } from './serve.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const mode = process.argv[2];
-assert(process.argv.length <= 3 && [undefined, '--bench', '--stage', '--guarded', '--preflight'].includes(mode),
-  'Usage: node tools/staging/check.mjs [--bench | --stage | --guarded | --preflight]');
+assert(process.argv.length <= 3 && [undefined, '--bench', '--stage', '--guarded', '--preflight', '--compare'].includes(mode),
+  'Usage: node tools/staging/check.mjs [--bench | --stage | --guarded | --preflight | --compare]');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
 assert.equal(pkg.name, 'configclue');
 assert.equal(pkg.private, true);
@@ -111,16 +111,18 @@ function pack() {
     'demo/.claude/skills/outline/SKILL.md', 'demo/.agents/skills/check/SKILL.md',
     'demo/.mcp.json', 'demo/AGENTS.md', 'demo/CLAUDE.md', 'demo/guide.md',
   ]);
+  for (const name of readdirSync(join(root, 'src'))) {
+    if (name.endsWith('.ts') && !name.endsWith('.d.ts')) required.add(`dist/${name.slice(0, -3)}.js`);
+  }
   const paths = info.files.map(file => file.path);
   reviewBundles(paths);
-  for (const path of required) assert(paths.includes(path), `Package missing ${path}`);
+  for (const path of required) assert(paths.includes(path), 'Missing required package entry');
   for (const path of paths) {
-    const js = /^dist\/([\w-]+)\.js$/.exec(path);
     assert(required.has(path) ||
-      (js && existsSync(join(root, 'src', js[1] + '.ts'))) ||
-      dependencies.some(name => path.startsWith(`node_modules/${name}/`)), `Unexpected package entry: ${path}`);
+      dependencies.some(name => path.startsWith(`node_modules/${name}/`)), 'Unexpected package entry');
   }
-  return { archive, integrity: info.integrity, entryCount: info.entryCount };
+  assert.equal(paths.length, info.entryCount, 'Package manifest count differs');
+  return { archive, integrity: info.integrity, paths };
 }
 
 function schema(name) {
@@ -176,7 +178,7 @@ function exercise() {
   const startRevision = mode === '--stage' ? revision() : undefined;
   const sbom = reviewPackage(root, work, pkg, npm);
   const licenseBytes = readFileSync(join(root, 'LICENSE'));
-  const { archive, integrity, entryCount } = pack();
+  const { archive, integrity, paths } = pack();
   const hash = sha256(readFileSync(archive));
   const npmVersion = npm(work, 'version-cache', '--version').trim();
   const install = cache => {
@@ -185,7 +187,9 @@ function exercise() {
     writeFileSync(join(slot, 'package.json'), '{"private":true}\n');
     npm(slot, cache, 'install', '--no-save', archive);
     assert(existsSync(join(fixture, bin)), 'Missing installed executable');
+    const payload = installedPayload(join(slot, 'node_modules', pkg.name), paths);
     reviewInstall(slot, pkg, licenseBytes);
+    return payload;
   };
   mkdirSync(join(fixture, '.claude'), { recursive: true });
   mkdirSync(join(fixture, '.codex'));
@@ -195,7 +199,8 @@ function exercise() {
   writeFileSync(join(fixture, 'CLAUDE.md'), 'Synthetic project. SYNTHETIC_PRIVATE_MARKER\n');
   writeFileSync(join(fixture, 'AGENTS.md'), 'Use the synthetic fixtures only.\n');
   const before = snapshot(fixture);
-  install('first-cache');
+  const payloadSha256 = install('first-cache');
+  if (mode === '--compare') verifyPayload(payloadSha256, process.env.CONFIGCLUE_EXPECTED_PAYLOAD_SHA256);
   const validate = schema('report');
   const policy = schema('policy');
   assert(policy({ schemaVersion: '1.0', strictCoverage: true }));
@@ -251,7 +256,7 @@ function exercise() {
   }
   rmSync(slot, { recursive: true });
   assert(!existsSync(slot));
-  install('recovery-cache');
+  verifyPayload(install('recovery-cache'), payloadSha256);
   assert.equal(run(fixture, ['audit', '.', '--format', 'json']).stdout, reports.get('audit.json'));
   assert(run(fixture, ['audit', '--cwd', '.']).stdout.trim());
   assert.equal(run(fixture, ['explain', 'setting:model', '--agent', 'claude', '--format', 'json']).stdout,
@@ -266,7 +271,7 @@ function exercise() {
   const load = ['--bench', '--stage'].includes(mode) ? benchmark(work, run, snapshot) : undefined;
   const evidence = {
     name: pkg.name, version: pkg.version, sha256: hash, builtAt: new Date().toISOString(),
-    integrity, entryCount, lockSha256: sha256(readFileSync(join(root, 'package-lock.json'))),
+    integrity, payloadSha256, entryCount: paths.length, lockSha256: sha256(readFileSync(join(root, 'package-lock.json'))),
     weakIntegrityCount: 0, license: pkg.license, licenseSha256: sha256(licenseBytes),
     publication: 'blocked: private package; npm publishing authority, 2FA and release approval unverified',
     revision: startRevision && startRevision !== revision() ? null : startRevision,
