@@ -1,22 +1,28 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
-  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
+  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
   realpathSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { cpus, release, tmpdir, totalmem } from 'node:os';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import Ajv from 'ajv';
+import { candidate, reviewBundles, reviewInstall, reviewPackage, sha256 } from '../release/review.mjs';
 import { benchmark } from './benchmark.mjs';
-import { loadBundle, sha256 } from './serve.mjs';
+import { loadBundle } from './serve.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const mode = process.argv[2];
-assert(process.argv.length <= 3 && [undefined, '--bench', '--stage'].includes(mode),
-  'Usage: node tools/staging/check.mjs [--bench | --stage]');
+assert(process.argv.length <= 3 && [undefined, '--bench', '--stage', '--guarded', '--preflight'].includes(mode),
+  'Usage: node tools/staging/check.mjs [--bench | --stage | --guarded | --preflight]');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
 assert.equal(pkg.name, 'agentlens');
 assert.equal(pkg.private, true);
+const rc = pkg.version === candidate;
+assert(rc || pkg.version === '0.1.0-alpha.1', 'Review package and output contracts for this version');
+if (mode === '--guarded') assert(rc, `CI requires ${candidate}`);
 assert.equal(pkg.bin.agentlens, 'dist/cli.js');
 assert(existsSync(join(root, pkg.bin.agentlens)), 'Run npm ci and npm run build first');
 const dependencies = ['jsonc-parser', 'smol-toml', 'yaml'];
@@ -62,18 +68,21 @@ function npm(cwd, cache, ...args) {
   }).stdout;
 }
 
+function safe(text) {
+  const normalized = text.replaceAll('\\\\', '\\').replaceAll('/', '\\').toLowerCase();
+  for (const value of [basename(work), 'SYNTHETIC_PRIVATE_MARKER', process.env.HOME, process.env.USERPROFILE]) {
+    if (value?.length > 3) assert(!normalized.includes(value.replaceAll('/', '\\').toLowerCase()), 'Private input leaked');
+  }
+  assert(!text.includes('\x1b'), 'Unexpected terminal escapes in redirected output');
+}
+
 function run(cwd, args, expected = 0, vars = {}) {
   // Only fixed arguments from this harness go through the Windows npm shim.
   const result = windows
     ? execute(cwd, env.ComSpec, ['/d', '/c', bin, ...args], vars, expected)
     : execute(cwd, bin, args, vars, expected);
-  for (const text of [result.stdout, result.stderr]) {
-    const normalized = text.replaceAll('\\\\', '\\').replaceAll('/', '\\').toLowerCase();
-    for (const value of [basename(work), 'SYNTHETIC_PRIVATE_MARKER', process.env.HOME, process.env.USERPROFILE]) {
-      if (value?.length > 3) assert(!normalized.includes(value.replaceAll('/', '\\').toLowerCase()), 'Private input leaked');
-    }
-    assert(!text.includes('\x1b'), 'Unexpected terminal escapes in redirected output');
-  }
+  safe(result.stdout);
+  safe(result.stderr);
   return result;
 }
 
@@ -87,8 +96,13 @@ function snapshot(dir) {
 }
 
 function pack() {
+  const [preview] = JSON.parse(npm(root, 'pack-cache', 'pack', '--json', '--dry-run'));
   const [info] = JSON.parse(npm(root, 'pack-cache', 'pack', '--json', '--pack-destination', work));
   assert.equal(info.filename, `agentlens-${pkg.version}.tgz`);
+  assert.deepEqual(info.files, preview.files, 'Dry-run package manifest changed');
+  assert.equal(info.integrity, preview.integrity, 'Dry-run integrity differs from packed bytes');
+  const archive = join(work, info.filename);
+  assert.equal(info.integrity, 'sha512-' + createHash('sha512').update(readFileSync(archive)).digest('base64'));
   assert.deepEqual(info.bundled.sort(), dependencies);
   const required = new Set([
     'package.json', 'README.md', 'SECURITY.md', 'dist/cli.js', 'schemas/policy-v1.json', 'schemas/report-v1.json',
@@ -96,7 +110,9 @@ function pack() {
     'demo/.claude/skills/outline/SKILL.md', 'demo/.agents/skills/check/SKILL.md',
     'demo/.mcp.json', 'demo/AGENTS.md', 'demo/CLAUDE.md', 'demo/guide.md',
   ]);
+  if (rc) required.add('schemas/baseline-v1.json');
   const paths = info.files.map(file => file.path);
+  reviewBundles(paths);
   for (const path of required) assert(paths.includes(path), `Package missing ${path}`);
   for (const path of paths) {
     const js = /^dist\/([\w-]+)\.js$/.exec(path);
@@ -104,12 +120,57 @@ function pack() {
       (js && existsSync(join(root, 'src', js[1] + '.ts'))) ||
       dependencies.some(name => path.startsWith(`node_modules/${name}/`)), `Unexpected package entry: ${path}`);
   }
-  return join(work, info.filename);
+  return { archive, integrity: info.integrity, entryCount: info.entryCount };
+}
+
+function schema(name) {
+  const file = join(slot, 'node_modules', 'agentlens', 'schemas', `${name}-v1.json`);
+  const bytes = readFileSync(file);
+  assert(bytes.equals(readFileSync(join(root, 'schemas', basename(file)))), `Packaged ${name} schema drift`);
+  return new Ajv().compile(JSON.parse(bytes));
+}
+
+function exportsForStage(reports) {
+  const output = join(work, 'exports');
+  mkdirSync(output);
+  function generate(file, ...args) {
+    run(output, [...args, '--out', file]);
+    const text = readFileSync(join(output, file), 'utf8');
+    safe(text);
+    return text;
+  }
+  const audit = ['audit', '--cwd', '../project', '--format'];
+  const full = generate('report.html', 'demo', '--format', 'html');
+  assert.match(full, /<!doctype html>/i);
+  reports.set('report.html', full);
+  const share = generate('share.html', ...audit, 'html', '--share');
+  assert.match(share, /<!doctype html>/i);
+  assert(!/<script\b|settings\.local\.json|\.codex\/config\.toml/i.test(share), 'Share contains scripts or source paths');
+  reports.set('share.html', share);
+  const sarif = generate('issues.sarif', ...audit, 'sarif');
+  const log = JSON.parse(sarif);
+  assert.equal(log.version, '2.1.0');
+  assert(log.runs.some(r => r.results.some(result => result.ruleId === 'AL2001')));
+  reports.set('issues.sarif', sarif);
+  const gated = join(work, 'gated');
+  cpSync(fixture, gated, { recursive: true });
+  run(gated, ['audit', '--format', 'baseline', '--fail-on', 'none', '--out', 'baseline.json']);
+  const baseline = readFileSync(join(gated, 'baseline.json'), 'utf8');
+  safe(baseline);
+  assert(schema('baseline')(JSON.parse(baseline)), 'Baseline output does not match the installed schema');
+  reports.set('baseline.json', baseline);
+  const before = snapshot(gated);
+  const result = run(gated, ['audit', '--ci', '--baseline', 'baseline.json', '--format', 'json']);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.exitCode, 0);
+  assert(report.findings.length && report.findings.every(f => f.isNew === false));
+  assert.equal(snapshot(gated), before, 'Baseline check changed its inputs');
 }
 
 function exercise() {
   const startRevision = mode === '--stage' ? revision() : undefined;
-  const archive = pack();
+  const { sbom, weak } = reviewPackage(root, pkg, npm);
+  const { archive, integrity, entryCount } = pack();
   const hash = sha256(readFileSync(archive));
   const npmVersion = npm(work, 'version-cache', '--version').trim();
   const install = cache => {
@@ -118,6 +179,7 @@ function exercise() {
     writeFileSync(join(slot, 'package.json'), '{"private":true}\n');
     npm(slot, cache, 'install', '--no-save', archive);
     assert(existsSync(join(fixture, bin)), 'Missing installed executable');
+    reviewInstall(slot);
   };
   mkdirSync(join(fixture, '.claude'), { recursive: true });
   mkdirSync(join(fixture, '.codex'));
@@ -128,6 +190,10 @@ function exercise() {
   writeFileSync(join(fixture, 'AGENTS.md'), 'Use the synthetic fixtures only.\n');
   const before = snapshot(fixture);
   install('first-cache');
+  const validate = schema('report');
+  const policy = schema('policy');
+  assert(policy({ schemaVersion: '1.0', strictCoverage: true }));
+  assert(!policy({ schemaVersion: '1.0', includeUser: true }));
   const commands = [
     ['explain', 'setting:model', '--agent', 'claude'],
     ['compare', '--agents', 'claude,codex'],
@@ -139,6 +205,7 @@ function exercise() {
     const [command] = args;
     const { stdout } = run(fixture, [...args, '--format', 'json']);
     const report = JSON.parse(stdout);
+    assert(validate(report), `${command} did not match the installed schema`);
     assert.equal(report.schemaVersion, '1.0');
     assert.equal(report.command, command);
     assert.equal(report.tool.version, pkg.version);
@@ -155,6 +222,12 @@ function exercise() {
     const text = run(fixture, args).stdout;
     assert(text.trim());
     transcript.push(`agentlens ${args.join(' ')}\n\n${text}`);
+  }
+  if (rc) {
+    exportsForStage(reports);
+    const inventory = JSON.stringify(sbom, null, 2) + '\n';
+    safe(inventory);
+    reports.set('sbom.json', inventory);
   }
   const invalid = join(work, 'invalid');
   mkdirSync(join(invalid, '.claude'), { recursive: true });
@@ -179,13 +252,22 @@ function exercise() {
   assert.equal(run(fixture, ['explain', 'setting:model', '--agent', 'claude', '--format', 'json']).stdout,
     reports.get('explain.json'), 'Restored package did not reproduce the original explanation');
   assert.equal(snapshot(fixture), before, 'Synthetic inputs changed');
-  const load = mode && benchmark(work, run, snapshot);
+  if (mode === '--guarded') {
+    const qa = join(root, 'tests', 'acceptance', 'stage.mjs');
+    for (const args of [['--self-check'], ['--file', archive, hash, '--links', '--rc']]) {
+      execFileSync(process.execPath, [qa, ...args], { cwd: root, env, timeout: 240_000, stdio: 'inherit' });
+    }
+  }
+  const load = ['--bench', '--stage'].includes(mode) ? benchmark(work, run, snapshot) : undefined;
   const evidence = {
     name: pkg.name, version: pkg.version, sha256: hash, builtAt: new Date().toISOString(),
+    integrity, entryCount, lockSha256: sha256(readFileSync(join(root, 'package-lock.json'))),
+    weakIntegrityCount: weak.length, publication: 'blocked: private package; name, license and owner approval unresolved',
     revision: startRevision && startRevision !== revision() ? null : startRevision,
     platform: process.platform, osRelease: release(), architecture: process.arch, node: process.version, npmVersion,
     cpu: cpus()[0].model, logicalCpus: cpus().length, memoryGiB: Math.round(totalmem() / 1024 ** 3),
-    commands: commands.map(args => args.join(' ')), formats: ['text', 'json'],
+    commands: commands.map(args => args.join(' ')),
+    formats: rc ? ['text', 'json', 'html', 'html --share', 'sarif', 'baseline'] : ['text', 'json'],
     malformed: { id: 'AL1001', exit: 1, strictExit: 2 }, inputsUnchanged: true,
     rollback: 'Uninstalled, verified package and shims removed, deleted isolated slot, rechecked digest, installed offline in a new slot and reproduced audit and explain JSON.',
     load,
@@ -202,6 +284,10 @@ function exercise() {
     console.log(`node tools/staging/serve.mjs ${basename(dir)} ${digest}`);
   }
   console.log(JSON.stringify(evidence, null, 2));
+  if (mode === '--preflight') {
+    console.error(`STOP: ${evidence.publication}. No registry operation performed.`);
+    process.exitCode = 2;
+  }
   if (load?.some(result => !result.pass)) process.exitCode = 1;
 }
 

@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const candidate = '0.2.0-rc.1';
+const runtime = {
+  'jsonc-parser': ['3.3.1', 'MIT', 'LICENSE.md', 'c3a24c02d678e5f0711623dcf3ab3f243b273c2633f638a1fa8e35fb7c7f8e4d'],
+  'smol-toml': ['1.9.1', 'BSD-3-Clause', 'LICENSE', 'fa5659948374d4f555594f47f6da073b40dc503e921aeeece30df4362b3051a5'],
+  yaml: ['2.9.1', 'ISC', 'LICENSE', '5bba27375d93e9119f76c1015f7672cf9ad5f70952296e0842fb2243d6376869'],
+};
+// SHA-256 over the sorted, LF-separated npm pack paths for each reviewed bundle.
+const allowedPaths = {
+  'jsonc-parser': '8511960ce42fb9d14da3ec4740938414a7aefe29e424df098abb49f5f27b0fc2',
+  'smol-toml': '9ae6ebe973a1389e581bda502aec9baf829fc9ac72e543176b7cca8e24003fa6',
+  yaml: '4d05638f29e974ceb7e85f7cd4e09ace288a771eb0886d9d58f6feab9faa9e1a',
+};
+
+export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+export function reviewBundles(paths) {
+  for (const [name, digest] of Object.entries(allowedPaths)) {
+    const files = paths.filter(path => path.startsWith(`node_modules/${name}/`)).sort();
+    assert.equal(sha256(files.join('\n')), digest, `Unreviewed package contents: ${name}`);
+  }
+}
+
+export function reviewPackage(root, pkg, npm) {
+  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json')));
+  assert.equal(lock.lockfileVersion, 3);
+  assert.equal(lock.packages[''].version, pkg.version);
+  for (const group of ['dependencies', 'devDependencies']) {
+    assert.deepEqual(lock.packages[''][group], pkg[group]);
+    for (const [name, version] of Object.entries(pkg[group])) {
+      assert.match(version, /^\d+\.\d+\.\d+$/);
+      assert.equal(lock.packages[`node_modules/${name}`].version, version);
+    }
+  }
+  const weak = [];
+  for (const [name, dep] of Object.entries(lock.packages)) {
+    if (!name) continue;
+    if (dep.integrity?.startsWith('sha1-')) weak.push(name);
+    else assert.match(dep.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/, `Missing SHA-512: ${name}`);
+  }
+  if (pkg.version === candidate) assert.equal(weak.length, 0, 'RC requires SHA-512 lock entries');
+  if (weak.length) console.warn(`Release risk: SHA-1 lock entries: ${weak.join(', ')}`);
+  const sbom = JSON.parse(npm(root, 'sbom-cache', 'sbom', '--offline', '--package-lock-only',
+    '--sbom-format', 'cyclonedx', '--omit=dev'));
+  assert.equal(sbom.bomFormat, 'CycloneDX');
+  assert.equal(sbom.metadata.component.version, pkg.version);
+  assert.deepEqual(sbom.components.map(c => c.name).sort(), Object.keys(runtime));
+  for (const [name, [version, license]] of Object.entries(runtime)) {
+    const component = sbom.components.find(c => c.name === name);
+    assert.equal(component.version, version);
+    assert.equal(component.licenses[0].license.id, license);
+    assert.equal(pkg.dependencies[name], version);
+  }
+  return { sbom, weak };
+}
+
+export function reviewInstall(slot) {
+  for (const [name, [version, license, notice, digest]] of Object.entries(runtime)) {
+    const dir = join(slot, 'node_modules', 'agentlens', 'node_modules', name);
+    const installed = JSON.parse(readFileSync(join(dir, 'package.json')));
+    assert.equal(installed.version, version);
+    assert.equal(installed.license, license);
+    assert.equal(sha256(readFileSync(join(dir, notice))), digest, `Review ${name} notice before shipping`);
+  }
+}

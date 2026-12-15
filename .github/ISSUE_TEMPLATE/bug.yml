@@ -1,0 +1,28 @@
+name: Report unexpected CLI behavior
+description: Use only a minimal, invented example. Never paste a private report.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For possible data exposure or other sensitive issues, follow SECURITY.md instead.
+        Omit identifiers, local paths, credentials and real project or agent data.
+  - type: input
+    id: environment
+    attributes:
+      label: AgentLens version, OS and Node major
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Synthetic files and command
+      description: Include the modeled agent, launch directory and flags.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected versus observed result
+      description: Include the exit status, coverage and rule ID when applicable.
+    validations:
+      required: true

@@ -1,0 +1,23 @@
+name: Propose a provider behavior
+description: Request a documented behavior or correct a version boundary.
+body:
+  - type: input
+    id: baseline
+    attributes:
+      label: Agent, interface and version
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Official documentation link and applicable conditions
+      description: Distinguish documented behavior from a local observation.
+    validations:
+      required: true
+  - type: textarea
+    id: case
+    attributes:
+      label: Minimal invented example and expected result
+      description: No real configuration, usernames, paths, secrets or reports.
+    validations:
+      required: true

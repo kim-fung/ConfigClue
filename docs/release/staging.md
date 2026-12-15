@@ -1,4 +1,4 @@
-# Private staging and first-release rollback
+# Local staging and recovery
 
 This runbook covers the CLI, not a hosted product. A public source repository
 does not make staging public. **Hold release until the [acceptance gates](../acceptance.md)
@@ -13,13 +13,19 @@ a populated cache. Everything after restore uses local tools and synthetic data.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
+npm run typecheck
+npm run lint
 npm run build
 npm test
 node --test tools/staging/serve.test.mjs
+node tools/staging/check.mjs --guarded
 node tools/staging/check.mjs --stage
 ```
 
 `check.mjs` without flags is the disposable package smoke and rollback check.
+`--guarded` on Node 24 runs the independent harness self-check and installed
+RC acceptance with link tests; it intentionally refuses an alpha. The file-only
+run does not cover HTTP. Repeat against the live URL for release evidence.
 `--bench` adds load measurements; `--stage` also saves the actual archive,
 transcript, JSON and evidence in a new `agentlens-stage-*` directory under
 the operating system's temporary directory. Nothing is published. Review exit
@@ -27,8 +33,9 @@ status and every `load[].pass` before sign-off. A performance miss returns 1
 and retains the measurements for diagnosis. Failed integrity or installation
 checks stop before producing a candidate.
 
-The harness checks the package file list, bundled dependencies and pinned
-versions, then uses an empty offline npm cache, disabled lifecycle scripts,
+The harness compares dry-run and actual pack manifests and SHA-512 integrity,
+checks bundled file sets, license notices, schemas, lockfile and pinned versions,
+then uses an empty offline npm cache, disabled lifecycle scripts,
 a new install slot and a synthetic home. It invokes the installed npm shim for
 audit, explain, compare, rules and demo in text and JSON, exercises malformed
 input and strict coverage, and checks content, names, modes and modification
@@ -36,7 +43,7 @@ times before and after inspection. These checks are not an OS-level write or
 network audit. No vendor runtime, customer project or real agent home is used.
 
 Use the printed `node tools/staging/serve.mjs ...` command in the same OS
-account. It verifies the bundle digest, reads six fixed files into memory
+account. It verifies the bundle digest, reads only the fixed files into memory
 once, binds only `127.0.0.1` on an OS-assigned port and prints the URL and PID.
 Do not forward the port. Send the package's **SHA-256** from the harness
 separately from the `/agentlens.tgz` link. The last argument to the server is
@@ -55,10 +62,18 @@ Rebuild from clean source before release.
   runnable JavaScript and bundled dependencies, not a checkout or source maps
   from the project's build. Review packaged docs and demo before sharing.
 - The root page links to the archive, three JSON outputs, a plain-text
-  transcript and `evidence.json`. The transcript is redirected CLI text, not
-  an HTML export feature. Check headings, link names, Tab focus and narrow
+  transcript and `evidence.json`. RC bundles add `/report.html` (the demo with
+  one hash-authorized inline filter), `/share.html` (script-free, aggregate
+  project summary), `/baseline.json`, `/issues.sarif` and `/sbom.json`.
+  The original six-file alpha bundle and its digest remain usable.
+  Check headings, link names, Tab focus and narrow
   reflow, and separately exercise terminal widths 60 through 160. Manual
   assistive-technology testing is not implied by semantic HTML.
+- For a demo capture, use the verified live preview and the actual synthetic
+  HTML or transcript, not a hand-authored sample. Capture after digest checks,
+  exclude browser chrome and private paths, and keep screenshots outside Git.
+  Supply alt text describing the observed selection, source and scope caveat;
+  link the plain transcript as a text alternative.
 - Monitoring is opt-in and local: after a change, rerun the harness and compare
   exit statuses, coverage, package digest and load samples. While the preview
   is needed, check the root and download locally, validate the downloaded SHA-256
@@ -70,6 +85,10 @@ Rebuild from clean source before release.
   coverage. For unavailable preview, mismatched digests, privacy leaks or
   unexpected file access, stop serving, revoke the handoff, retain only
   sanitized evidence and hold the candidate. Do not send raw user reports.
+- The release maintainer owns initial triage, withdrawal and recovery. Record
+  only version, digest, OS/Node major, workload, exit status and aggregated
+  timings with consent. The repository owner decides whether to resume.
+  Escalate suspected exposure privately per [SECURITY.md](../../SECURITY.md).
 
 ## Load gate (AC16)
 
@@ -95,6 +114,12 @@ raw samples, OS, Node, architecture, CPU and RAM, not hostnames or account IDs.
 | 100 | < 1,000 ms | < 2,000 ms | < 150 MiB |
 | 1,000 | not gated | < 5,000 ms | < 300 MiB |
 
+Run both workloads before promotion and after changes to parsing, rendering
+or discovery. Compare like-for-like machine and runtime samples with the
+last approved pin. Investigate worse p95 or peak RSS on a quiet repeat; any
+gate miss blocks promotion even when a prior version passed. Do not mix
+concurrent CI timings with controlled local trials.
+
 ## Withdraw and recover (AC17)
 
 1. Stop the specific preview process (Ctrl+C in its terminal, or stop its
@@ -113,9 +138,50 @@ raw samples, OS, Node, architecture, CPU and RAM, not hostnames or account IDs.
    Use the original verified bundle and a new loopback link if serving again.
 4. Remove the specific retained staging directory after review and retention
    needs end. A digest identifies bytes, not an approval or signature. Do not
-   restore untrusted bytes. This first-release rehearsal tests uninstall to
-   absence and reinstall of the same pin, **not** a cross-version downgrade,
-   an atomic deployment switch or a production recovery-time guarantee.
+   restore untrusted bytes. This check tests uninstall to absence and
+   reinstall of the same pin. Test a version change separately below.
+
+## Rehearse a failed upgrade and recover
+
+Retain the actual verified `1dea79f` alpha tarball outside the checkout with
+SHA-256 `eb67044bc206c17adb111e81cbf81189b3bc07cad94caa2e6bb646f0ede13030`.
+Do not regenerate it from a branch: even documentation line endings can change
+the digest. Obtain the new archive and its pin by separate trusted channels.
+
+```sh
+node tools/release/rollback.mjs "$verifiedAlpha" "$rcArchive" "$trustedRcSha256"
+```
+
+The tool installs the alpha offline in a disposable slot and records its
+demo. It rejects a bad pin before installation. It then installs the real RC
+in another slot and deliberately fails its readiness command (invalid option,
+exit 2), verifying the previous demo remains byte-identical. A successful
+upgrade and a fresh reinstall of the reverified alpha each change the active
+slot by same-directory pointer rename. The restored demo must match the
+original. Only temporary slots are deleted; the input tarballs and any
+running preview are untouched. This is a local rehearsal, not a production
+deployment, a guarantee of atomic host changes or an RTO measurement.
+
+## Automatic public checks
+
+Require **`AgentLens verification`** (GitHub Actions, [CI](../../.github/workflows/ci.yml))
+on `main`. This is the single non-matrix job for public PRs targeting main and
+pushes to main. Use the ordinary `pull_request` event even for forks, never
+`pull_request_target`. Keep fork approvals, review of workflow changes and
+branch protections under the owner's control. The job has read-only contents,
+no persisted credentials, secrets, caching, uploads or publishing rights, and
+a ten-minute limit on a standard Linux runner. It checks advisories, types,
+scanner import boundaries, formatting, regressions, runtime/schema agreement
+and guarded offline packaging. Inline staging is not exposed in CI.
+
+The [consumer example](../../examples/consumer.yml) builds a separately pinned
+AgentLens source checkout, **not** the PR's code. Review the full source SHA
+before copying it to a public project's workflow. It never installs a package
+named `agentlens` from a registry. Strict coverage intentionally blocks empty
+or partial scans. Use only synthetic repositories for rehearsal.
+
+See [release controls](controls.md) for dependency review, ownership, approval
+and the mandatory stop before any external distribution.
 
 ## Optional hosted compatibility check (AC11, AC15)
 
