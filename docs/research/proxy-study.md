@@ -6,7 +6,9 @@ the changed provider and a correct, evidenced difference in under two
 minutes. **0/10** attributed a change to the unchanged provider. The most
 actionable problem: two readers reported that a four-source instruction
 summary named only three sources, even in verbose mode. The
-[targeted RC recheck](#targeted-rc-recheck) verified the display fix.
+[targeted RC recheck](#targeted-rc-recheck) verified the verbose fix.
+In a [later compact-only check](#nearest-source-in-default-output), two
+new readers identified the changed filename without expanding the report.
 
 This meets the **7/10 proxy reading target**, not a human usability gate.
 The agents did not install the tool, choose a command or troubleshoot a
@@ -185,7 +187,28 @@ tool calls and reading, excluding report generation. Both noted that the
 summary disclosed an omission but not the differing leaf. No one chose the
 manual view, so there is **no measured advantage over manual inspection**.
 
-**Next:** consider prioritizing the nearest source in the short list.
-Explain which aliases are report-local without exposing names. In 03/08/09,
-a total alone is insufficient; keep activation, disabled counts and severity
-visible. Neither study supports a human adoption or repeat-use claim.
+## Nearest source in default output
+
+**Follow-up, 2026-12-14.** The later `0.2.0-rc.1` working build (module digest
+`2850a033d3de54667fc5ce794dc3344995140a86ec5eb5ad86368d6e0f18fd07`)
+now shows the first two sources, `... (+1 more)`, and the level-3 source
+for each provider on the same four-level case. Four fresh guarded captures
+(A and B, default and verbose) all showed the correct leaf; verbose also
+named level 2. Both providers still had four sources and 60 startup bytes.
+Unlike the `cba71096` summaries, the default reports alone now show the
+Codex filename change.
+
+Two new blind readers received **only** that default pair (packet SHA-256
+`4c5a83d4857eb257f2d87437604bc3434213ff726b3227d8dedf1ee64fa42229`).
+**2/2** correctly named both Codex files, the unchanged Claude file and
+all four counts; **0/2** reported a false change to Claude. Both qualified
+runtime uncertainty. Reported UTC clock pairs in Unix milliseconds were
+`1797295986094/1797295990627` (4,533 ms) and `1797295986417/1797295991726`
+(5,309 ms). There was no expansion choice here, so neither the timings nor
+the choices are comparable to the two-view exercise. This verifies that
+the evidence was visible on this case, not a general usability gain.
+
+**Still open:** explain which aliases are report-local without exposing
+names. In 03/08/09, a total alone is insufficient; keep activation,
+disabled counts and severity visible. None of these exercises establishes
+human adoption or repeat use.
