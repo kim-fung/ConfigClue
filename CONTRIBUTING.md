@@ -1,10 +1,11 @@
-# Contributing
+# Contributing to ConfigClue
 
-**Start with an issue, not a patch.** The source is under evaluation. No
-project license or contribution terms have been approved. Please wait for
-the owner to approve and document terms before sending code, documentation
-patches or third-party material. A public repository is not a distribution
-license. Follow the [code of conduct](CODE_OF_CONDUCT.md).
+**Start with an issue** in [kimttfung/ConfigClue](https://github.com/kimttfung/ConfigClue)
+to agree on scope before a patch. ConfigClue is licensed under the
+[Apache License 2.0](LICENSE). Section 5 covers contributions intentionally
+submitted for inclusion. Submit only material you have the right to
+contribute. Identify third-party material, its source, terms and required
+notices for review. Follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Report a problem
 
@@ -28,18 +29,24 @@ input, and link a regression case or explain the unsupported scope when
 closing. A new version or a smaller counterexample can reopen the question.
 There is no guaranteed response time.
 
-## Check an owner-approved change
+## Check a change
 
-Use Node 22+ and npm. After the clean install in the [quickstart](README.md),
-run `npm test` to compile and run the guarded CLI regression suite. Run
+Use Node 22+ and npm. After the clean install in the [quickstart](README.md#try-it-locally),
+run `npm run lint`, `npm run typecheck` and `npm test`. Run
 `node tools/staging/check.mjs` to package and test an isolated, offline
 installation and uninstall/reinstall cycle. `npm run bench` adds the cold
 workloads. See [acceptance](docs/acceptance.md) for gates beyond a local run.
+
+Use **ConfigClue** in prose and `configclue` for the executable and npm
+package. Test from the checkout or a verified local archive, not a registry
+lookup. Keep existing `AL` rule IDs and validated v1 baseline inputs stable.
+Use the [guarded replay](docs/research/cases.md) for provider changes.
 
 For a behavior change, include a minimal synthetic positive case, a negative
 control or repair, and the applicable [provider evidence](docs/research/providers.md).
 State scope, exclusions and untested platforms. Keep raw documents inside the
 inspection boundary and never execute inspected content. Update documentation,
 tests and schemas together. Dependencies must be pinned, reviewed and
-installed without lifecycle scripts. Do not publish, upload fixture data or
-check in archives. Passing checks does not authorize a release.
+installed without lifecycle scripts. Do not upload private reports or check
+in archives. Passing checks does not authorize publication. The release
+owner is @kimttfung; see the [release gates](docs/launch/readiness.md).

@@ -1,5 +1,10 @@
 # Can a reader identify what changed?
 
+**Historical evidence.** These alpha and RC1 exercises preceded ConfigClue
+`0.2.0-rc.2`. The results, timings and digests belong to those builds, not
+the renamed CLI. Use the [current ConfigClue walkthrough](cases.md) for a
+new run, or the pinned versions below to reconstruct the old inputs.
+
 **2026-12-14, agent proxies only.** Ten independent runtime agents each
 interpreted one pair of real, synthetic CLI reports. **10/10** identified
 the changed provider and a correct, evidenced difference in under two
@@ -19,7 +24,7 @@ and its 5/10 retention threshold remain separate and untested.
 
 ## Procedure
 
-1. Use the [1dea79f alpha](https://github.com/kimttfung/configclue/commit/1dea79fe29f30e2297b838a6566540e9074ffb3e)
+1. Use the [1dea79f alpha](https://github.com/kimttfung/ConfigClue/commit/1dea79fe29f30e2297b838a6566540e9074ffb3e)
    CLI modules in the `78a003f` checkout, Windows, Node 24.22.3. The sorted
    module digest before and after capture matched the [guarded comparison](comparison.md#what-was-actually-compared):
    `0ac37ce196806ce906945a4fd2d672ec10f65dc07f9d0fb99cff85bd42f5384c`.
@@ -28,7 +33,7 @@ and its 5/10 retention threshold remain separate and untested.
    per provider. Freeze the expected direction and unchanged side before
    dispatch. Capture text from **22 actual CLI processes** with the
    [fixture procedure](cases.md#reconstructing-the-corpus) and
-   [Node guard](../../tests/acceptance/guard.cjs), no real user inputs,
+   [alpha Node guard](https://github.com/kimttfung/ConfigClue/blob/1dea79fe29f30e2297b838a6566540e9074ffb3e/tests/acceptance/guard.cjs), no real user inputs,
    subprocesses from the scanner, vendor launches or network calls. Require
    guard ready/read markers only, exit 0 or 1, empty stderr and no synthetic
    payload or temporary-root marker in stdout. No guard failures observed.
@@ -93,21 +98,24 @@ UTC minute (2026-12-15 00:37, the previous day in Pacific time), in ID order:
 
 Use the [unchanged synthetic manifest](cases.json) at `1dea79f` and the
 same fresh synthetic roots, native-path substitutions, opt-in user cases,
-read-only permissions and API guard as [replay](replay.mjs). Start each
-variant from the specified base fixture. Omit rather than empty a removed
-file. In 03 the added text is `Local notes.\n`; in 05 change the user
+read-only permissions and API guard as the
+[alpha replay](https://github.com/kimttfung/ConfigClue/blob/1dea79fe29f30e2297b838a6566540e9074ffb3e/docs/research/replay.mjs).
+Start each variant from the specified base fixture. Omit rather than empty
+a removed file. In 03 the added text is `Local notes.\n`; in 05 change the user
 `enabled = true` to `false`; in 08 remove `enabled = false\n` only. In 10
 insert `description: Outline a document.\n` immediately after `name: outline\n`.
 Use the recorded CWD for both sides. Do not grant a real workspace trust.
 
-For each variant capture `agentlens compare --agents claude,codex` followed
+For each variant capture `configclue compare --agents claude,codex` followed
 by `--include-user` if the case has home inputs, `--target sub/item.txt`
 only for 02 A, then `--verbose`. For 01 only, append a second capture of
-`agentlens explain setting:model --agent claude`. Use the built local Node
+`configclue explain setting:model --agent claude`. Use the built local Node
 entry point, not a registry command. Pipe stdout, no TTY. For each side
 append `\n=== A ===\n` or `\n=== B ===\n`, then each command as displayed
-above starting with `agentlens`, one LF, then its unedited stdout including
-its final LF. No labels other than A/B and the command lines.
+above, one LF, then its unedited stdout including its final LF. No labels
+other than A/B and the command lines. **For the historical hashes only**,
+use the original alpha build and its command prefix `agentlens` instead
+of `configclue`. A renamed build will produce different packet bytes.
 
 First 16 hex digits of SHA-256 of each **synthetic packet only**, UTF-8,
 in trial order. These identify the inputs, not the agents or their responses.

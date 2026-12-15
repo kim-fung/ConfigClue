@@ -1,8 +1,8 @@
-# Code of conduct
+# ConfigClue code of conduct
 
 Make it possible for someone to report an unexpected result, question an
 assumption, or change their mind without being targeted for it. This applies
-to everyone, including maintainers, in project issues, reviews, discussions,
+to everyone, including maintainers, in ConfigClue issues, reviews, discussions,
 events and direct messages about project work.
 
 ## In practice

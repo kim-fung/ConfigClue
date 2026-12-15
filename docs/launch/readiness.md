@@ -1,10 +1,33 @@
-# Launch decision: hold distribution
+# ConfigClue launch decision: hold production release
 
-**2026-12-14.** This is an internal decision checklist, not an announcement.
-The [verified alpha](../qa/staging.md) is a local evaluation build. No
-registry release, public campaign, sign-up form or outreach is authorized.
-The current registry name belongs to an unrelated package. Never recommend
-installing it by name.
+**2026-12-14.** [kimttfung/ConfigClue](https://github.com/kimttfung/ConfigClue)
+is the canonical repository. The owner selected **ConfigClue**, lowercase
+`configclue` for the CLI and npm package, and [Apache-2.0](../../LICENSE).
+**@kimttfung** is the personal release owner. The candidate is
+`configclue@0.2.0-rc.2`, not an approved npm release. Use the
+[local quickstart](../../README.md#try-it-locally), not a registry install.
+Neither the [alpha](../qa/staging.md) nor [RC1](../qa/rc-staging.md) results
+qualify the renamed bytes. No production launch, npm publication, account or
+trademark registration, campaign or outreach is authorized by this checklist.
+
+## Preliminary name check
+
+Checked 2026-12-14. These are dated discovery signals, **not** ownership,
+availability, a reservation or legal clearance.
+
+- The public [GitHub name query](https://api.github.com/search/repositories?q=configclue+in%3Aname&per_page=10)
+  returned one repository, `kimttfung/ConfigClue`. The
+  [name/description query excluding the owner](https://api.github.com/search/repositories?q=%22configclue%22+in%3Aname%2Cdescription+-user%3Akimttfung&per_page=10)
+  returned zero. Neither covers all private, unindexed or similarly named tools.
+- `npm view configclue name version --json` returned `E404` from the configured
+  npm feed. A missing or inaccessible feed record doesn't show that npm
+  will permit publication or that the owner controls the name.
+- An indexed web search for `ConfigClue` and `Config Clue` did not surface
+  an exact trademark record. No authoritative registry or similarity search
+  was completed. Before a public launch, review similar marks and related
+  software in the intended markets, including common-law uses. See
+  [USPTO search guidance](https://www.uspto.gov/trademarks/search/comprehensive-clearance-search-similar-trademarks)
+  and [WIPO database coverage](https://www.wipo.int/en/web/global-brand-database).
 
 ## Positioning to test
 
@@ -16,7 +39,8 @@ is an offline explanation of selected inputs, not a live-session trace,
 permission audit, secret scan or guarantee of identical behavior.
 
 Show the losing source as well as the selected one. A count of zero can
-mean disabled, not absent. Don't claim uniqueness: the
+mean disabled, not absent, as in the [local RC2 replay](../research/comparison.md#configclue-rc2-replay).
+Don't claim uniqueness: the
 [four pinned comparisons](../research/comparison.md) are source reviews,
 not head-to-head executions. The [proxy study](../research/proxy-study.md)
 tests reading prepared reports, not installation, human adoption or retention.
@@ -25,13 +49,13 @@ tests reading prepared reports, not installation, human adoption or retention.
 
 | Open decision | Evidence needed before proceeding |
 | --- | --- |
-| **Name** | Owner approves an exact product and package name after checking registry ownership, project collisions and appropriate trademark review. Record the decision, then reconcile package metadata, bin, examples and links. A search miss is not clearance. |
-| **Publisher** | Owner identifies the responsible organization and authorized maintainers, verifies scope control, recovery and protected release identity, and approves the exact artifact and channel. Follow [release controls](../release/controls.md); a repository login is not publishing authority. |
-| **License and contributions** | Owner approves distribution and contribution terms, third-party notice review and the permitted scope of reuse. Record the approved text in the repository and package and update [contribution guidance](../../CONTRIBUTING.md) before accepting patches. |
+| **Registry and name checks** | @kimttfung verifies the right to publish the exact `configclue` package, reviews outstanding name risks and confirms the package, bin, examples and links agree. Do not bootstrap a package or register anything without separate authorization. |
+| **Publisher access and go/no-go** | The release owner verifies protected publishing identity, account recovery and authorized backup access, then explicitly approves the exact revision, signed tag, artifact digest and channel. Follow [release controls](../release/controls.md); a repository login is not npm authority. |
+| **Package licensing** | Verify the selected Apache-2.0 license text, metadata and applicable third-party notices in the actual archive. Dependency licenses remain separate. See [contribution guidance](../../CONTRIBUTING.md). |
 | **Candidate and support** | Release maintainer and independent QA attach checksums, clean install and rollback evidence, platform matrix, privacy and accessibility results for the same revision. Resolve or explicitly disposition gaps against the [acceptance gates](../acceptance.md) and [RC criteria](../qa/rc-criteria.md). Confirm a monitored private escalation route and named backup. |
 
 **Do not infer approval from CI, repository visibility or an earlier build.**
-Keep the package private. A later release still needs a separate recorded
+Keep npm `private: true`. A later release still needs a separate recorded
 go/no-go decision by the owner. On a privacy incident, unexpected execution
 or digest mismatch, stop promotion and follow the
 [withdrawal procedure](../release/staging.md#withdraw-and-recover-ac17).
