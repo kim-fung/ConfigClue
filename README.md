@@ -11,6 +11,9 @@ registry install, account, telemetry or cloud service.
 
 ## Try it locally
 
+**Do not use `npx agentlens` or `npm install agentlens`.** The npm registry
+name belongs to an unrelated package. Use the checkout or local archive below.
+
 Use Node.js 22 or later and npm in a trusted checkout. Building requires
 the pinned dependencies; scanning and the installed demo need no network.
 
@@ -104,7 +107,10 @@ It cannot authorize reads, enable user discovery, import code or change output.
 {"schemaVersion":"1.0","failOn":"warning","strictCoverage":true}
 ```
 
-See [compatibility and exclusions](docs/compatibility.md),
-[architecture](docs/architecture.md), [acceptance gates](docs/acceptance.md)
-and [contributing](CONTRIBUTING.md). No HTML, fixes, SARIF, hosted service,
-extra providers or package publication in this version.
+**Online source docs:** [compatibility and exclusions](https://github.com/kimttfung/agentlens/blob/main/docs/compatibility.md),
+[architecture](https://github.com/kimttfung/agentlens/blob/main/docs/architecture.md),
+[acceptance gates](https://github.com/kimttfung/agentlens/blob/main/docs/acceptance.md)
+and [contributing](https://github.com/kimttfung/agentlens/blob/main/CONTRIBUTING.md).
+
+No HTML, fixes, SARIF, hosted service, extra providers or package publication
+in this version.
