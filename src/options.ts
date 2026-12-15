@@ -108,7 +108,12 @@ export function parseOptions(args: string[], fs: SafeFS) {
   const baseline = v.baseline ? readBaseline(fs, ws.root, ws.cwd, v.baseline) : undefined;
   const failOn = v["fail-on"] ?? policy.failOn ?? "error";
   if (!isFail(failOn)) throw new Usage("Invalid failure threshold.");
+  // Only fixed option names cross the text-rendering boundary, never the original arguments.
+  const repeat = ["cwd", "target", "agent", "include-user", "config"]
+    .filter(name => seen.has(name) && (name !== "agent" || selected.length === 1))
+    .map(name => `--${name}`);
   return { action: "scan", command: command satisfies Command, ws, selected, explicitAgents: !!v.agent, includeUser: !!v["include-user"],
+    followUp: { auditPath: command === "audit" && !!argument, repeat },
     selector: command === "explain" ? argument : undefined, failOn, policy, baseline,
     strictCoverage: v["strict-coverage"] ?? policy.strictCoverage ?? false, ...output } as const;
 }

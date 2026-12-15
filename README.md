@@ -1,4 +1,5 @@
-<h1 align="center"><img src="docs/branding/configclue.svg" width="78" height="78" alt=""><br>ConfigClue</h1>
+<p align="center"><img src="docs/branding/configclue.svg" width="78" height="78" alt="ConfigClue logo"></p>
+<h1 align="center">ConfigClue</h1>
 <p align="center">
   <strong>Know what your AI agent is configured to see.</strong><br>
   Inspect, debug, and optimize your AI agent configuration.<br>
@@ -97,6 +98,12 @@ when working in another project: `node /absolute/path/to/ConfigClue/dist/cli.js 
 configclue audit
 configclue explain setting:model --agent claude
 ```
+
+Follow an audit hint with the same launcher and working directory. For
+example, after `node dist/cli.js audit ../sample`, run
+`node dist/cli.js explain AL2001 --cwd ../sample` if AL2001 appeared.
+Keep any original target, agent and user scope; paths are omitted from hints.
+For the bundled fixture, use `node dist/cli.js demo --verbose` instead.
 
 **Compare a nested directory.** `--cwd` sets the launch directory.
 `--target` tests a file path inside it without changing that directory
